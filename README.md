@@ -20,7 +20,7 @@ Macros come in a later phase; see `STREAMER_DECK_KICKOFF.md`.
 
 ## Every time
 
-Run `.\start.cmd` and leave the window open. It prints the address, a QR code and a pairing code.
+Double-click **Streamer Deck** on the desktop (or run `.\start.cmd`) and leave the window open. It prints the address, a QR code and a pairing code.
 
 ## On the iPad
 
