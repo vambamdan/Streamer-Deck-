@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "deck-fake",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": ["/c", ".\\start.cmd", "--fake", "--this-pc-only"],
+      "port": 8765
+    }
+  ]
+}

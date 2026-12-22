@@ -1,0 +1,11 @@
+# Streamer Deck settings. Restart the server after editing.
+# Mistakes are reported in plain words when the server starts.
+
+server:
+  port: 8765          # the iPad opens http://<PC address>:8765
+
+obs:
+  port: 4455          # must match OBS > Tools > WebSocket Server Settings
+
+transitions:
+  durations_ms: [150, 300, 500, 1000]   # the duration buttons on the deck

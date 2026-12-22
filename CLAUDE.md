@@ -1,0 +1,49 @@
+# Streamer Deck
+
+An iPad web app that controls OBS and Windows audio on the streaming PC over home Wi-Fi.
+Full reference: `STREAMER_DECK_KICKOFF.md`. Read the relevant section before starting a phase.
+
+**V1 is done when** a full 4-hour stream runs from the iPad without touching OBS or the Windows mixer.
+
+## Current phase
+
+**Phase 0 (setup): proposed, waiting for approval.** Nothing is built yet.
+V1 = phases 0-4. Finish, demonstrate and commit each phase before starting the next.
+
+## Architecture
+
+iPad (Safari) <-> HTTP + WebSocket <-> Python server on the PC <-> OBS (`localhost:4455`) and Windows audio (pycaw)
+
+- The server owns all state. Clients send actions and render the state they receive.
+- The iPad never talks to OBS and never sees the OBS password.
+- OBS and audio sit behind interfaces, each with a fake for tests.
+- Windows audio (COM) runs on one dedicated worker thread, never on the async loop.
+
+## Stack
+
+- Server: Python 3.14, FastAPI, uvicorn, pydantic, `simpleobsws` (async), pycaw
+- Client: TypeScript, React, Vite; build target `safari15`
+- Config: `config.yaml`, validated on load. Secrets: `.env`, never committed.
+
+## Commands
+
+None yet. Phase 0 adds start, test and build commands; list them here.
+
+## This PC (checked 2026-12-22)
+
+- Native Windows 11, Python 3.14.7, Git 2.55. Node.js is not installed.
+- OBS 33.0.3 (Steam), obs-websocket 5.7.6. The WebSocket server is switched off.
+- The Ethernet network is set to Public; the planned firewall rule only covers Private.
+
+## Rules
+
+- Never start a real stream in tests. Use recording or fakes.
+- Back up the OBS profile and scene collection before changing anything in OBS.
+- Ask before installing system software or adding a firewall rule (show the rule first).
+- Local network only: no port forwarding, cloud hosting or paid services.
+- Never log the OBS password or send it to a client.
+- Clients send only known, validated actions; never shell commands or file paths.
+- After a reconnect, send full state. Never replay old taps.
+- Stay inside the current phase. New ideas go in `BACKLOG.md`.
+- Say what was tested on real hardware and what only with fakes.
+- Explain in plain language, with exact steps for OBS, Windows and iPad tasks.
