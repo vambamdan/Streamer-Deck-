@@ -78,7 +78,7 @@ iPad (Safari) <-> HTTP + WebSocket <-> Python server on the PC <-> OBS (`localho
 
 The lead session is called **Spartacus**. It plans, writes the riskiest code, checks all agent work, commits, and is the only one who talks to the user.
 
-- Agents in `.claude/agents/`: `scout` (Haiku, lookups), `builder` (Sonnet, specified pieces), `reviewer` (Opus, once per phase).
+- Agents in `.claude/agents/`: `scout` (Haiku, lookups), `builder` (Sonnet, specified pieces), `reviewer` (Opus, once per phase), `market-researcher` (Sonnet, competitors and what streamers want).
 - The user has approved using these agents without asking each time. Say which were used and why.
 - Use an agent only when it saves time or raises quality; do small jobs directly. Two writers never share files.
 - Priorities: quality first for mic, stream and security; cost first elsewhere.
