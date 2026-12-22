@@ -9,7 +9,7 @@ Full reference: `STREAMER_DECK_KICKOFF.md`. Read the relevant section before sta
 
 **Phases 1 (scenes, pairing) and 2 (volume): done. The user tested them on the real iPad and real OBS on 2026-12-22 and reported that it worked perfectly.**
 The user gave no per-feature results. OBS crashes and reconnects are confirmed only with the stand-in (`server/tests/obs_server.py`).
-Kickoff pitfall 4, answered by the user's recording on 2026-12-22: lowering an app's Windows volume also lowers it in OBS (captured through Desktop Audio). Application Audio Capture is not tested.
+Kickoff pitfall 4, answered by the user's recording on 2026-12-22: lowering an app's Windows volume also lowers it in OBS (captured through Desktop Audio). Measured on 2026-12-23: Application Audio Capture also follows the app's Windows volume and mute.
 **Phase 3 (show controls): done.** On 2026-12-22 the user started and stopped a real recording from the iPad; scenes and volume worked during it.
 Not yet confirmed on real hardware: the replay buffer (off in OBS) and the stream button.
 **Phase 4 (hardening): built.** The endurance test (pretend OBS, real Windows sound scanning) ran 78 of 240 minutes before the user stopped it: 5,540 taps, no errors, server memory 59.1 to 59.7 MB. A full 4 hours is not proven. Still to do: the user's own 4-hour stream.

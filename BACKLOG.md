@@ -10,4 +10,6 @@ Ideas outside the current phase. Nothing here is promised.
 - obs-websocket 5.8 replaces `SetInputAudioMonitorType` with `SetInputAudioMonitorEnabled`. This PC has 5.7.6, so check which one it supports.
 - Setup seen on 2026-12-23 (read only): Desktop Audio records the default output (the headphones), so everything heard is also streamed. TeamSpeak is `ts3client_win64.exe`, music is Chrome. OBS monitoring is off and uses the default device.
 - Step 1, only for the stream: give TeamSpeak, Chrome and the game their own Application Audio Capture source in every scene, then mute Desktop Audio (or they are heard twice). The deck needs no change: choose that OBS source on a strip.
-- Step 2, only for me: test first whether Application Audio Capture still hears an app that is muted in Windows. If not, use the unused-output route above, and check that monitoring doesn't echo.
+- Done on 2026-12-23 (OBS backed up in `data/obs-backup-2026-12-23`): sources "TeamSpeak" and "Chrome" exist in all three scenes, **muted**, and Desktop Audio is still on, so the stream sounds as before. Chrome's source picks up sound; TeamSpeak was silent during the check.
+- To switch over: add a game source, mute Desktop Audio, unmute the new sources, point the deck's strips at them, then make a test recording. Until then, don't unmute them (heard twice). New scenes need the sources too.
+- Step 2, only for me: measured, an app muted in Windows is silent in Application Audio Capture too. So it needs the unused-output route above; check that monitoring doesn't echo.
