@@ -810,6 +810,14 @@ input:focus-visible {
   }
   .strip {
     flex-basis: 116px;
+    padding: 10px 5px;
+  }
+  .strip .type,
+  .strip .value {
+    font-size: 15px;
+  }
+  .strip .target.plain {
+    visibility: hidden; /* the line above already says it is all PC sound */
   }
 }
 
