@@ -13,6 +13,8 @@ export interface Channel {
   /** Only for "obs" channels that are ready; null also when fully silent. */
   db: number | null;
   muted: boolean | null;
+  /** Only for the game channel: the game OBS is listening to, or null when there is none. */
+  playing?: string | null;
 }
 
 /** The stream or the recording. */

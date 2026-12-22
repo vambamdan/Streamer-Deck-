@@ -20,7 +20,7 @@ class FakeAudio:
         pass
 
     def report(self) -> None:
-        self._on_change(AudioSnapshot(self.master, dict(self.apps)))
+        self._on_change(AudioSnapshot(self.master, dict(self.apps), frozenset({"Game.exe"} & self.apps.keys())))
 
     async def set_volume(self, process: str | None, volume: float) -> None:
         self._change(process, volume=volume)

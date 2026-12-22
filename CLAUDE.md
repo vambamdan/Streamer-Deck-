@@ -25,6 +25,7 @@ iPad (Safari) <-> HTTP + WebSocket <-> Python server on the PC <-> OBS (`localho
 - OBS and audio sit behind interfaces, each with a fake for tests.
 - `mixer.py` turns OBS inputs and Windows apps into channels. Sliders are 0-1; for OBS, volume = slider cubed.
 - `obs/outputs.py` follows the stream, recording and replay buffer from OBS events plus a status check every second. When OBS is gone they are `null`, never an old "live".
+- `game.py` points the OBS source named in `game.source` at the running game (any Steam game with sound, or one in `game.programs`). Muting that source silences every game on stream only. The strip shows the game OBS confirmed.
 - The mic button on every page controls the channel with id `mic`.
 - Starting or stopping the stream and stopping a recording need a one-second hold. A press must begin on the button it triggers.
 - `logs.py` writes `data/logs/deck.log` (fake mode: `deck-fake.log`; 6 files of 1 MB at most) from its own thread. Never log the password, tokens, pairing codes or what an action contained.
@@ -57,7 +58,7 @@ iPad (Safari) <-> HTTP + WebSocket <-> Python server on the PC <-> OBS (`localho
 ## This PC (checked 2026-12-22)
 
 - Native Windows 11, Python 3.14.7, Git 2.55. Node.js 26.15.1.
-- OBS sound: Desktop Audio records the headphones output, Mic/Aux is a Focusrite USB interface.
+- OBS sound since 2026-12-23: Desktop Audio is muted. The stream hears Mic/Aux (Focusrite USB) and the app capture sources Game, Chrome and TeamSpeak, which must be in every scene. Anything else, such as Discord, is silent on stream. To go back: unmute Desktop Audio and mute those three. Backup: `data/obs-backup-2026-12-23`.
 - OBS 33.0.3 (Steam), obs-websocket 5.7.6. The WebSocket server is on, with a password (in `.env`).
 - The Ethernet network is set to Private. Firewall rule "Streamer Deck" allows inbound TCP 8765 from the local subnet, Private only.
 

@@ -25,6 +25,13 @@ RESTART_SECONDS = 2.0
 TIMEOUT_SECONDS = 3.0
 DEVICE_ACTIVE = 1
 SESSION_EXPIRED = 2
+STEAM_GAMES = "\\steamapps\\common\\"
+NOT_GAMES = {"obs64.exe", "wallpaper32.exe", "wallpaper64.exe"}  # also installed through Steam
+
+
+def is_steam_game(path: str) -> bool:
+    path = path.casefold()
+    return STEAM_GAMES in path and path.rpartition("\\")[2] not in NOT_GAMES
 
 
 class WindowsAudio:
@@ -79,6 +86,7 @@ class WindowsAudio:
         try:
             self._devices = AudioUtilities.GetDeviceEnumerator()
             self._names: dict[int, str] = {}
+            self._games: dict[str, bool] = {}  # by program, remembered for as long as it has sound
             self._sessions: dict[str, list] = {}
             self._scan()
             next_scan = time.monotonic() + SCAN_SECONDS
@@ -153,6 +161,7 @@ class WindowsAudio:
         except Exception:
             log.exception("Unexpected problem looking for apps")  # keep the thread alive for the rest of the show
         self._sessions, self._names = sessions, names
+        self._games = {key: self._games[key] for key in sessions if key in self._games}
         self._report(self._read())
 
     def _scan_output(self, output, sessions: dict[str, list], names: dict[int, str]) -> None:
@@ -167,6 +176,11 @@ class WindowsAudio:
                 name = names[pid] = self._names.get(pid) or psutil.Process(pid).name()
             except psutil.Error:
                 continue
+            if name.casefold() not in self._games:
+                try:
+                    self._games[name.casefold()] = is_steam_game(psutil.Process(pid).exe())
+                except (psutil.Error, OSError):
+                    pass  # not readable right now; the next scan tries again
             sessions.setdefault(name.casefold(), []).append((name, control.QueryInterface(ISimpleAudioVolume)))
 
     def _read(self) -> AudioSnapshot:
@@ -183,7 +197,7 @@ class WindowsAudio:
                 continue
             # Only call an app muted when every one of its sessions is.
             apps[sessions[0][0]] = Level(round(max(v for v, _ in levels), 3), all(m for _, m in levels))
-        return AudioSnapshot(master, apps)
+        return AudioSnapshot(master, apps, frozenset(name for name in apps if self._games.get(name.casefold())))
 
     def _report(self, snapshot: AudioSnapshot) -> None:
         if snapshot != self._last:

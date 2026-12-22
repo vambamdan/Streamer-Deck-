@@ -10,14 +10,20 @@ obs:
 transitions:
   durations_ms: [150, 300, 500, 1000]   # the duration buttons on the deck
 
+# One OBS sound source that follows whichever game is running. Steam games are recognized by themselves.
+game:
+  source: Game
+  programs: []        # games from outside Steam, such as [Overwatch.exe]
+
 # The volume strips, left to right. You can also change what each one controls on the iPad.
 # kind: obs    = one source's level in the OBS mix (target: its name in OBS)
 #       app    = one program's volume in Windows (target: its file name, such as Discord.exe)
 #       master = all sound on the PC (no target)
 channels:
-  - {id: mic, name: Mic, kind: obs, target: Mic/Aux}
-  - {id: game, name: Game, kind: app, target: }
-  - {id: music, name: Music, kind: app, target: Spotify.exe}
-  - {id: discord, name: Discord, kind: app, target: Discord.exe}
-  - {id: alerts, name: Alerts, kind: obs, target: }
-  - {id: master, name: Master, kind: master, target: }
+- {id: mic, name: Mic, kind: obs, target: Mic/Aux}
+- {id: game, name: Game, kind: obs, target: Game}
+- {id: music, name: Music, kind: obs, target: Chrome}
+- {id: teamspeak, name: TeamSpeak, kind: obs, target: TeamSpeak}
+- {id: discord, name: Discord, kind: app, target: Discord.exe}
+- {id: alerts, name: Alerts, kind: obs, target: null}
+- {id: master, name: Master, kind: master, target: null}

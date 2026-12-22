@@ -7,6 +7,7 @@ from typing import Any
 from .actions import ActionError
 from .audio.base import AudioAdapter, AudioSnapshot
 from .config import ChannelConfig, ChannelKind
+from .game import GameSound
 from .obs.base import ObsAdapter
 
 SILENT_MUL = 1e-5  # -100 dB, the bottom of the OBS fader
@@ -39,6 +40,7 @@ class Mixer:
         self._inputs: dict[str, dict[str, Any]] = {}  # OBS inputs: {name: {"mul", "muted"}}
         self._obs_connected = False
         self._sound = AudioSnapshot()
+        self.game: GameSound | None = None
 
     def on_obs(self, changes: dict[str, Any]) -> None:
         """Receives everything the OBS adapter publishes; inputs become channels, the rest passes through."""
@@ -69,6 +71,8 @@ class Mixer:
         if channel.kind != "master" and channel.target is None:
             return view | {"status": "unset"}
         if channel.kind == "obs":
+            if self.game and channel.target == self.game.source:
+                view["playing"] = self.game.playing
             source = self._inputs.get(channel.target)
             if source is None:
                 return view

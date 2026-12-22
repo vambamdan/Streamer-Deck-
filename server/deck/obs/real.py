@@ -22,6 +22,7 @@ LOGIN_TIMEOUT = 5
 REQUEST_TIMEOUT = 3
 CHECK_OUTPUTS_EVERY = 1.0
 ALREADY_RUNNING, NOT_RUNNING = 500, 501
+MATCH_BY_PROGRAM = 2  # OBS then finds the program again after a restart, whatever its window title
 
 REFRESH_ON = {
     "SceneListChanged",
@@ -79,6 +80,19 @@ class RealObs:
     async def set_input_muted(self, name: str, muted: bool) -> None:
         await self._command("SetInputMute", {"inputName": name, "inputMuted": muted})
 
+    async def set_input_program(self, name: str, program: str) -> None:
+        # OBS writes a window as "title:class:program".
+        ending = f":{program}".casefold()
+        current = (await self._command("GetInputSettings", {"inputName": name}))["inputSettings"]
+        if current.get("window", "").casefold().endswith(ending) and current.get("priority") == MATCH_BY_PROGRAM:
+            return
+        listed = await self._command("GetInputPropertiesListPropertyItems", {"inputName": name, "propertyName": "window"})
+        window = next((w for item in listed["propertyItems"] if (w := str(item["itemValue"])).casefold().endswith(ending)), None)
+        if window is None:
+            raise ActionError("app_not_running")  # it has no window yet
+        await self._command("SetInputSettings", {
+            "inputName": name, "inputSettings": {"window": window, "priority": MATCH_BY_PROGRAM}})
+
     async def set_streaming(self, on: bool) -> None:
         await self._command("StartStream" if on else "StopStream", fine=ALREADY_RUNNING if on else NOT_RUNNING)
 
@@ -91,7 +105,7 @@ class RealObs:
     async def save_replay(self) -> None:
         await self._command("SaveReplayBuffer")
 
-    async def _command(self, request: str, data: dict[str, Any] | None = None, fine: int | None = None) -> None:
+    async def _command(self, request: str, data: dict[str, Any] | None = None, fine: int | None = None) -> dict[str, Any]:
         """`fine` is a refusal that means OBS is already in the wanted state."""
         if self._client is None:
             raise ActionError("obs_offline")
@@ -104,6 +118,7 @@ class RealObs:
         if not response.ok() and response.requestStatus.code != fine:
             log.warning("OBS refused %s: %s", request, response.requestStatus.comment)
             raise ActionError("obs_refused")
+        return response.responseData or {}
 
     # --- connection -------------------------------------------------------
 

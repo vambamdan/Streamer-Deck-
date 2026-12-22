@@ -22,6 +22,8 @@ class ObsServer:
         self.transition = "Fade"
         self.duration = 300
         self.inputs = {"Mic/Aux": [1.0, False], "Desktop Audio": [0.5, True]}
+        self.windows = []  # what app capture sources can listen to
+        self.settings = {}
         self.silent_inputs = ["Display Capture"]  # inputs without sound
         self.stream = {"outputActive": False, "outputReconnecting": False, "outputDuration": 0,
                        "outputSkippedFrames": 0, "outputTotalFrames": 0}
@@ -143,6 +145,12 @@ class ObsServer:
                 if not self.replay:
                     return 501, None
                 await self.event("ReplayBufferSaved", savedReplayPath="C:/private/replay.mkv")
+            case "GetInputSettings":
+                return 100, {"inputSettings": dict(self.settings.get(data["inputName"], {}))}
+            case "GetInputPropertiesListPropertyItems":
+                return 100, {"propertyItems": [{"itemName": w, "itemValue": w, "itemEnabled": True} for w in self.windows]}
+            case "SetInputSettings":
+                self.settings.setdefault(data["inputName"], {}).update(data["inputSettings"])
             case "GetInputList":
                 return 100, {"inputs": [{"inputName": n} for n in [*self.inputs, *self.silent_inputs]]}
             case "GetInputVolume" | "GetInputMute" | "SetInputVolume" | "SetInputMute" if data["inputName"] not in self.inputs:

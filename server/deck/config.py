@@ -48,10 +48,16 @@ class ChannelConfig(Section):
         return self
 
 
+class GameConfig(Section):
+    source: Annotated[str, Field(min_length=1, max_length=300)] | None = None
+    programs: list[Annotated[str, Field(min_length=1, max_length=260)]] = []
+
+
 class Config(Section):
     server: ServerConfig = ServerConfig()
     obs: ObsConfig = ObsConfig()
     transitions: TransitionConfig = TransitionConfig()
+    game: GameConfig = GameConfig()
     channels: Annotated[list[ChannelConfig], Field(max_length=8)] = []
 
     @model_validator(mode="after")

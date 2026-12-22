@@ -15,6 +15,7 @@ class Level:
 class AudioSnapshot:
     master: Level | None = None  # None when the PC has no sound output
     apps: dict[str, Level] = field(default_factory=dict)  # by program, such as "Discord.exe"
+    games: frozenset[str] = frozenset()  # which of those apps are games installed through Steam
 
 
 OnAudio = Callable[[AudioSnapshot], None]

@@ -13,7 +13,8 @@ class FakeObs:
         self.scene = "Facecam"
         self.transition = "Fade"
         self.duration_ms = 300
-        self.inputs = {name: {"mul": 1.0, "muted": False} for name in ("Desktop Audio", "Mic/Aux", "Browser")}
+        self.inputs = {name: {"mul": 1.0, "muted": False} for name in ("Desktop Audio", "Mic/Aux", "Browser", "Game")}
+        self.programs: dict[str, str] = {}  # what each app capture source listens to
         self.started: dict[str, float | None] = {"stream": None, "record": None}
         self.replay = {"state": "off", "saves": 0}
         self.online = True
@@ -64,6 +65,10 @@ class FakeObs:
 
     async def set_input_muted(self, name: str, muted: bool) -> None:
         self._change_input(name, muted=muted)
+
+    async def set_input_program(self, name: str, program: str) -> None:
+        self._require(name in self.inputs)
+        self.programs[name] = program
 
     async def set_streaming(self, on: bool) -> None:
         self._run("stream", on)

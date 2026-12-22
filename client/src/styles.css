@@ -477,7 +477,7 @@ input:focus-visible {
 
 .strip h2 {
   font-family: Copperplate, "Copperplate Gothic Bold", "Avenir Next", "Segoe UI", sans-serif;
-  font-size: 24px;
+  font-size: 20px;
   flex-shrink: 0;
 }
 
@@ -799,7 +799,7 @@ input:focus-visible {
   opacity: 0.6;
 }
 
-/* An iPad held upright: all six strips fit, and long button texts get the icon's room. */
+/* An iPad held upright: seven strips fit, and long button texts get the icon's room. */
 @media (max-width: 1000px) {
   .show svg.extra,
   .fader:not(.dim)::after {
@@ -808,12 +808,22 @@ input:focus-visible {
   .show .title {
     font-size: 20px;
   }
+  .mixer {
+    gap: 8px;
+  }
   .strip {
-    flex-basis: 116px;
-    padding: 10px 5px;
+    flex-basis: 98px;
+    padding: 10px 4px;
+  }
+  .strip h2 {
+    font-size: 16px;
   }
   .strip .type,
   .strip .value {
+    font-size: 14px;
+  }
+  .strip .target {
+    padding: 0 2px;
     font-size: 15px;
   }
   .strip .target.plain {

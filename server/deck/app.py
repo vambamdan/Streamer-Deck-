@@ -1,5 +1,6 @@
 """Builds the web app from its parts."""
 
+import asyncio
 import hashlib
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -15,6 +16,7 @@ from .audio.base import AudioAdapter
 from .auth import DeviceBook, Pairing, PairingError
 from .config import Config, DurationMs
 from .connection import DeviceConnection
+from .game import GameSound
 from .mixer import Mixer, Save
 from .network import LocalOnly
 from .obs.base import INITIAL_OBS_STATE, ObsAdapter
@@ -132,6 +134,9 @@ def create_app(
         "audio": {"apps": [], "inputs": []},
     })
     mixer = Mixer(config.channels, obs, audio, store.patch, save_channel)
+    game = None
+    if config.game.source:
+        game = mixer.game = GameSound(config.game.source, config.game.programs, obs, lambda: store.patch(mixer.view()))
     store.patch(mixer.view())
     actions = ActionRegistry()
     register_obs_actions(actions, obs)
@@ -139,9 +144,22 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
-        await audio.start(mixer.on_audio)
-        await obs.start(mixer.on_obs)
+        def on_audio(snapshot):
+            mixer.on_audio(snapshot)
+            if game:
+                game.on_audio(snapshot)
+
+        def on_obs(changes):
+            mixer.on_obs(changes)
+            if game:
+                game.on_obs(changes)
+
+        following = asyncio.create_task(game.run()) if game else None
+        await audio.start(on_audio)
+        await obs.start(on_obs)
         yield
+        if following:
+            following.cancel()
         await obs.stop()
         await audio.stop()
 

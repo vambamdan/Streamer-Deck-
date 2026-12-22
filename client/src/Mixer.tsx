@@ -115,9 +115,9 @@ function Strip({ id, channel, connection, online, obsConnected, taps, onPick }: 
   return (
     <section className="strip" aria-label={channel.name}>
       <h2>{channel.name}</h2>
-      <span className="type">{TYPES[channel.kind]}</span>
+      <span className="type">{channel.playing === undefined ? TYPES[channel.kind] : channel.playing ? `▶ ${appName(channel.playing)}` : "No game yet"}</span>
       {channel.kind === "master" ? (
-        <span className="target plain">Windows volume</span>
+        <span className="target plain">Windows</span>
       ) : (
         <button className={`target${mark(`assign:${id}`)}`} disabled={!online} onClick={onPick}>
           <span>{target}</span>
