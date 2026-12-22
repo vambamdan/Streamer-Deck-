@@ -7,8 +7,8 @@ Full reference: `STREAMER_DECK_KICKOFF.md`. Read the relevant section before sta
 
 ## Current phase
 
-**Phases 1 (scenes, pairing) and 2 (volume): built, waiting for the user's test on the real iPad and real OBS.**
-OBS parts tested only with stand-ins (`server/tests/obs_server.py`). Windows volume tested on this PC, on a throwaway silent process.
+**Phases 1 (scenes, pairing) and 2 (volume): done. The user tested them on the real iPad and real OBS on 2026-12-22 and reported that it worked perfectly.**
+The user gave no per-feature results. OBS crashes and reconnects are confirmed only with the stand-in (`server/tests/obs_server.py`).
 Still open from phase 2: test whether an app's Windows volume changes what OBS captures (kickoff pitfall 4), and document it.
 Next: phase 3 (show controls).
 V1 = phases 0-4. Finish, demonstrate and commit each phase before starting the next.
@@ -48,8 +48,8 @@ iPad (Safari) <-> HTTP + WebSocket <-> Python server on the PC <-> OBS (`localho
 ## This PC (checked 2026-12-22)
 
 - Native Windows 11, Python 3.14.7, Git 2.55. Node.js 26.15.1.
-- OBS 33.0.3 (Steam), obs-websocket 5.7.6. The WebSocket server is switched off.
-- The Ethernet network is set to Public; the planned firewall rule only covers Private.
+- OBS 33.0.3 (Steam), obs-websocket 5.7.6. The WebSocket server is on, with a password (in `.env`).
+- The Ethernet network is set to Private. Firewall rule "Streamer Deck" allows inbound TCP 8765 from the local subnet, Private only.
 
 ## Rules
 
