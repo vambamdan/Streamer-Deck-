@@ -59,3 +59,13 @@ iPad (Safari) <-> HTTP + WebSocket <-> Python server on the PC <-> OBS (`localho
 - Stay inside the current phase. New ideas go in `BACKLOG.md`.
 - Say what was tested on real hardware and what only with fakes.
 - Explain in plain language, with exact steps for OBS, Windows and iPad tasks.
+
+## Team
+
+The lead session is called **Spartacus**. It plans, writes the riskiest code, checks all agent work, commits, and is the only one who talks to the user.
+
+- Agents in `.claude/agents/`: `scout` (Haiku, lookups), `builder` (Sonnet, specified pieces), `reviewer` (Opus, once per phase).
+- The user has approved using these agents without asking each time. Say which were used and why.
+- Use an agent only when it saves time or raises quality; do small jobs directly. Two writers never share files.
+- Priorities: quality first for mic, stream and security; cost first elsewhere.
+- Include a progress percentage in each progress report.
