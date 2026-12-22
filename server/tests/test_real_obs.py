@@ -8,7 +8,7 @@ import pytest
 from obs_server import PASSWORD, ObsServer
 
 from deck.actions import ActionError
-from deck.obs import real
+from deck.obs import outputs, real
 from deck.obs.base import INITIAL_OBS_STATE
 from deck.obs.real import RealObs
 from deck.state import StateStore
@@ -67,6 +67,9 @@ async def test_reads_everything_on_connect(server):
             "transition": "Fade",
             "duration_ms": 300,
             "inputs": {"Mic/Aux": {"mul": 1.0, "muted": False}, "Desktop Audio": {"mul": 0.5, "muted": True}},
+            "stream": {"state": "off", "ms": 0, "problem": None, "dropped": 0, "dropping": False},
+            "record": {"state": "off", "ms": 0, "problem": None},
+            "replay": {"state": "off", "saves": 0},
         }
 
 
@@ -185,6 +188,7 @@ async def test_waits_while_obs_is_still_loading(server):
 @scenario
 async def test_frozen_obs_fails_the_tap(server):
     original, real.REQUEST_TIMEOUT = real.REQUEST_TIMEOUT, 0.1
+    checks, real.CHECK_OUTPUTS_EVERY = real.CHECK_OUTPUTS_EVERY, 60
     try:
         async with running(server) as (obs, store):
             await until(store, status="connected")
@@ -193,6 +197,180 @@ async def test_frozen_obs_fails_the_tap(server):
                 await obs.switch_scene("Gameplay")
     finally:
         real.REQUEST_TIMEOUT = original
+        real.CHECK_OUTPUTS_EVERY = checks
+
+
+async def reaches(store, key, **expected):
+    async with asyncio.timeout(4):
+        while not (store.get(f"obs.{key}") or {}).items() >= expected.items():
+            await asyncio.sleep(0.01)
+
+
+@scenario
+async def test_stream_and_recording_start_run_and_stop(server):
+    async with running(server) as (obs, store):
+        await until(store, status="connected")
+        for key, switch in ("stream", obs.set_streaming), ("record", obs.set_recording):
+            await switch(True)
+            await reaches(store, key, state="on")
+            getattr(server, key)["outputDuration"] = 65_000
+            await reaches(store, key, state="on", ms=65_000)
+            await switch(True)  # already running: fine
+            await switch(False)
+            await reaches(store, key, state="off", ms=0, problem=None)
+            await switch(False)  # already stopped: fine
+
+
+@scenario
+async def test_says_when_the_stream_fails_to_start_or_dies(server):
+    async with running(server) as (obs, store):
+        await until(store, status="connected")
+        server.stream_fails = True
+        await obs.set_streaming(True)
+        await reaches(store, "stream", state="off", problem="not_started")
+        server.stream_fails = False
+        await obs.set_streaming(True)
+        await reaches(store, "stream", state="on", problem=None)
+        server.stream["outputReconnecting"] = True
+        await server.output("Stream", "RECONNECTING")
+        await reaches(store, "stream", state="reconnecting")
+        await server.output("Stream", "STOPPED", active=False)
+        await reaches(store, "stream", state="off", problem="ended")
+
+
+@scenario
+async def test_a_status_answer_never_undoes_a_newer_event(server):
+    async with running(server) as (_, store):
+        await until(store, status="connected")
+
+        async def start_after_answering():
+            server.on_batch = None
+            await server.output("Record", "STARTED", active=True)
+
+        seen = []
+        store.subscribe(lambda message: seen.append(message["changes"].get("obs.record")))
+        server.on_batch = start_after_answering
+        await reaches(store, "record", state="on")
+        await asyncio.sleep(0.3)
+        assert all(view["state"] == "on" for view in seen if view)
+
+
+@scenario
+async def test_reports_dropped_frames_while_they_happen(server):
+    original, real.CHECK_OUTPUTS_EVERY = real.CHECK_OUTPUTS_EVERY, 0
+    try:
+        async with running(server) as (obs, store):
+            await until(store, status="connected")
+            await obs.set_streaming(True)
+            server.stream["outputTotalFrames"] = 1000
+            await reaches(store, "stream", dropped=0, dropping=False)
+            await asyncio.sleep(0.4)
+            server.stream |= {"outputTotalFrames": 1060, "outputSkippedFrames": 20}
+            await reaches(store, "stream", dropped=20, dropping=True)
+            await asyncio.sleep(0.4)
+            server.stream["outputTotalFrames"] = 9000
+            await reaches(store, "stream", dropped=20, dropping=False)
+    finally:
+        real.CHECK_OUTPUTS_EVERY = original
+
+
+@scenario
+async def test_paused_recording_is_followed(server):
+    async with running(server) as (obs, store):
+        await until(store, status="connected")
+        await obs.set_recording(True)
+        server.record["outputPaused"] = True
+        await server.output("Record", "PAUSED")
+        await reaches(store, "record", state="paused")
+        await asyncio.sleep(1.3)
+        assert store.get("obs.record")["state"] == "paused"
+
+
+@scenario
+async def test_changes_during_any_part_of_a_full_read_are_kept(server):
+    async with running(server) as (_, store):
+        await until(store, status="connected")
+        for muted, scene, batch in (True, "BRB", 1), (False, "Gameplay", 2):
+            left = [batch]
+
+            async def change_after_answering():
+                left[0] -= 1
+                if left[0] == 0:
+                    server.on_batch = None
+                    await server.mute("Mic/Aux", muted)
+                    await server.change_scene(scene)
+
+            server.on_batch = change_after_answering
+            await server.event("InputCreated")
+            async with asyncio.timeout(4):
+                while server.on_batch:
+                    await asyncio.sleep(0.01)
+            await asyncio.sleep(0.3)
+            assert store.get("obs.inputs")["Mic/Aux"]["muted"] is muted
+            assert store.get("obs.scene") == scene
+
+
+@scenario
+async def test_a_start_that_obs_never_reports_on_gives_up(server):
+    original, outputs.START_LIMIT = outputs.START_LIMIT, 1.5
+    try:
+        async with running(server) as (_, store):
+            await until(store, status="connected")
+            await server.output("Stream", "STARTING")
+            await reaches(store, "stream", state="starting")
+            await reaches(store, "stream", state="off", problem="not_started")
+    finally:
+        outputs.START_LIMIT = original
+
+
+@scenario
+async def test_a_short_freeze_keeps_the_connection(server):
+    timeout, real.REQUEST_TIMEOUT = real.REQUEST_TIMEOUT, 0.2
+    checks, real.CHECK_OUTPUTS_EVERY = real.CHECK_OUTPUTS_EVERY, 0
+    try:
+        async with running(server) as (obs, store):
+            await until(store, status="connected")
+            await obs.set_recording(True)
+            seen = []
+            store.subscribe(lambda message: seen.append(message["changes"].get("obs.status")))
+            server.silent = True
+            await until(store, record=None)
+            server.inputs["Mic/Aux"][1] = True  # a change whose event got lost
+            server.silent = False
+            await reaches(store, "record", state="on")
+            await obs.set_input_volume("Mic/Aux", 0.5)
+            async with asyncio.timeout(3):
+                while not store.get("obs.inputs")["Mic/Aux"]["muted"]:
+                    await asyncio.sleep(0.01)
+            assert not any(seen)
+    finally:
+        real.REQUEST_TIMEOUT, real.CHECK_OUTPUTS_EVERY = timeout, checks
+
+
+@scenario
+async def test_replay_buffer(server):
+    async with running(server) as (obs, store):
+        await until(store, status="connected")
+        with pytest.raises(ActionError, match="obs_refused"):
+            await obs.save_replay()
+        await obs.start_replay()
+        await obs.save_replay()
+        await until(store, replay={"state": "on", "saves": 1})
+        server.replay = None
+        await until(store, replay={"state": "unavailable", "saves": 1})
+
+
+@scenario
+async def test_live_state_disappears_with_obs_and_is_read_again(server):
+    async with running(server) as (obs, store):
+        await until(store, status="connected")
+        await obs.set_streaming(True)
+        await reaches(store, "stream", state="on")
+        await server.stop()
+        await until(store, status="offline", stream=None, record=None, replay=None)
+        await server.start()
+        await until(store, status="connected")
+        assert store.get("obs.stream")["state"] == "on"
 
 
 def test_starts_without_obs():

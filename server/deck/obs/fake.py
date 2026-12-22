@@ -1,7 +1,9 @@
 """A pretend OBS for tests and for trying the deck without the real one."""
 
+import time
+
 from ..actions import ActionError
-from .base import Publish
+from .base import NO_OUTPUTS, Publish
 
 
 class FakeObs:
@@ -12,6 +14,8 @@ class FakeObs:
         self.transition = "Fade"
         self.duration_ms = 300
         self.inputs = {name: {"mul": 1.0, "muted": False} for name in ("Desktop Audio", "Mic/Aux", "Browser")}
+        self.started: dict[str, float | None] = {"stream": None, "record": None}
+        self.replay = {"state": "off", "saves": 0}
         self.online = True
         self._publish: Publish = lambda changes: None
 
@@ -33,9 +37,12 @@ class FakeObs:
                 "obs.transition": self.transition,
                 "obs.duration_ms": self.duration_ms,
                 "obs.inputs": self.inputs,
+                "obs.stream": self._output("stream"),
+                "obs.record": self._output("record"),
+                "obs.replay": self.replay,
             })
         else:
-            self._publish({"obs.status": "offline"})
+            self._publish({"obs.status": "offline"} | NO_OUTPUTS)
 
     async def switch_scene(self, scene: str) -> None:
         self._require(scene in self.scenes)
@@ -57,6 +64,34 @@ class FakeObs:
 
     async def set_input_muted(self, name: str, muted: bool) -> None:
         self._change_input(name, muted=muted)
+
+    async def set_streaming(self, on: bool) -> None:
+        self._run("stream", on)
+
+    async def set_recording(self, on: bool) -> None:
+        self._run("record", on)
+
+    async def start_replay(self) -> None:
+        self._require(self.replay["state"] != "unavailable")
+        self.replay = self.replay | {"state": "on"}
+        self._publish({"obs.replay": self.replay})
+
+    async def save_replay(self) -> None:
+        self._require(self.replay["state"] == "on")
+        self.replay = self.replay | {"saves": self.replay["saves"] + 1}
+        self._publish({"obs.replay": self.replay})
+
+    def _run(self, output: str, on: bool) -> None:
+        self._require(True)
+        if on != (self.started[output] is not None):
+            self.started[output] = time.monotonic() if on else None
+            self._publish({f"obs.{output}": self._output(output)})
+
+    def _output(self, output: str) -> dict:
+        started = self.started[output]
+        ms = 0 if started is None else int((time.monotonic() - started) * 1000)
+        view = {"state": "off" if started is None else "on", "ms": ms, "problem": None}
+        return view | ({"dropped": 0, "dropping": False} if output == "stream" else {})
 
     def _change_input(self, name: str, **change) -> None:
         self._require(name in self.inputs)

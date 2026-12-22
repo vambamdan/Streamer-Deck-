@@ -8,17 +8,20 @@ import simpleobsws
 from websockets.exceptions import WebSocketException
 
 from ..actions import ActionError
-from .base import Publish
+from .base import NO_OUTPUTS, Publish
+from .outputs import Outputs
 
 log = logging.getLogger(__name__)
 # Its debug messages include the login exchange.
 logging.getLogger("simpleobsws").setLevel(logging.WARNING)
 
-EVENTS = 1 | 2 | 4 | 8 | 16  # General, Config, Scenes, Inputs, Transitions
+EVENTS = 1 | 2 | 4 | 8 | 16 | 64  # General, Config, Scenes, Inputs, Transitions, Outputs
 AUTH_FAILED_CLOSE_CODE = 4009
 RETRY_DELAYS = (1, 2, 3, 5)
 LOGIN_TIMEOUT = 5
 REQUEST_TIMEOUT = 3
+CHECK_OUTPUTS_EVERY = 1.0
+ALREADY_RUNNING, NOT_RUNNING = 500, 501
 
 REFRESH_ON = {
     "SceneListChanged",
@@ -49,6 +52,7 @@ class RealObs:
         self._scene_changes = 0
         self._inputs: dict[str, dict[str, Any]] = {}
         self._input_news: dict[str, dict[str, Any]] = {}  # events since the last full read began
+        self._outputs = Outputs()
         self._status = ""
 
     async def start(self, publish: Publish) -> None:
@@ -75,7 +79,20 @@ class RealObs:
     async def set_input_muted(self, name: str, muted: bool) -> None:
         await self._command("SetInputMute", {"inputName": name, "inputMuted": muted})
 
-    async def _command(self, request: str, data: dict[str, Any]) -> None:
+    async def set_streaming(self, on: bool) -> None:
+        await self._command("StartStream" if on else "StopStream", fine=ALREADY_RUNNING if on else NOT_RUNNING)
+
+    async def set_recording(self, on: bool) -> None:
+        await self._command("StartRecord" if on else "StopRecord", fine=ALREADY_RUNNING if on else NOT_RUNNING)
+
+    async def start_replay(self) -> None:
+        await self._command("StartReplayBuffer", fine=ALREADY_RUNNING)
+
+    async def save_replay(self) -> None:
+        await self._command("SaveReplayBuffer")
+
+    async def _command(self, request: str, data: dict[str, Any] | None = None, fine: int | None = None) -> None:
+        """`fine` is a refusal that means OBS is already in the wanted state."""
         if self._client is None:
             raise ActionError("obs_offline")
         try:
@@ -84,7 +101,7 @@ class RealObs:
             raise ActionError("obs_timeout") from None
         except (simpleobsws.NotIdentifiedError, WebSocketException, OSError):
             raise ActionError("obs_offline") from None
-        if not response.ok():
+        if not response.ok() and response.requestStatus.code != fine:
             log.warning("OBS refused %s: %s", request, response.requestStatus.comment)
             raise ActionError("obs_refused")
 
@@ -125,17 +142,38 @@ class RealObs:
         finally:
             self._client = None
             self._inputs = {}  # never show an old mute state after a reconnect
+            self._outputs = Outputs()
             await client.disconnect()
 
     async def _keep_fresh(self, client: simpleobsws.WebSocketClient) -> None:
+        clock = asyncio.get_running_loop().time
+        next_check = 0.0
+        stalled = False
         while client.ws_open:
             try:
                 async with asyncio.timeout(0.25):
                     await self._refresh_wanted.wait()
             except TimeoutError:
+                if self._client and clock() >= next_check:
+                    next_check = clock() + CHECK_OUTPUTS_EVERY
+                    try:
+                        checked = await self._check_outputs(client)
+                    except simpleobsws.MessageTimeout:
+                        # OBS is stuck for a moment. Keep the connection, so the mic button works as soon as it recovers.
+                        stalled = True
+                        self._outputs = Outputs()
+                        self._publish(NO_OUTPUTS)
+                        continue
+                    if checked:
+                        self._publish(self._outputs.view())
+                        if stalled:
+                            stalled = False
+                            self._refresh_wanted.set()
                 continue
             self._refresh_wanted.clear()
             try:
+                await self._check_outputs(client)
+                # Must come last: an event during a later await would be overwritten by these older answers.
                 changes = await self._read_everything(client)
             except NotReady:
                 # OBS is loading or switching collections: better no mic state than an old one.
@@ -145,7 +183,7 @@ class RealObs:
                 self._refresh_wanted.set()
                 continue
             self._client = client
-            self._publish(changes | {"obs.status": "connected"})
+            self._publish(changes | self._outputs.view() | {"obs.status": "connected"})
             self._set_status("connected")
 
     def _set_status(self, status: str) -> None:
@@ -156,7 +194,7 @@ class RealObs:
                 "auth_failed": "OBS rejected the password. Check OBS_WEBSOCKET_PASSWORD in .env, then restart the deck.",
             }[status])
             self._status = status
-        self._publish({"obs.status": status})
+        self._publish({"obs.status": status} | ({} if status == "connected" else NO_OUTPUTS))
 
     # --- state ------------------------------------------------------------
 
@@ -203,6 +241,22 @@ class RealObs:
                 inputs[name] = {"mul": volume.responseData["inputVolumeMul"], "muted": mute.responseData["inputMuted"]}
         return inputs
 
+    async def _check_outputs(self, client: simpleobsws.WebSocketClient) -> bool:
+        """Asks how the stream, recording and replay buffer are doing. False if the answers were unusable."""
+        for _ in range(3):
+            news = self._outputs.news
+            stream, record, replay = await client.call_batch(
+                [simpleobsws.Request(name) for name in ("GetStreamStatus", "GetRecordStatus", "GetReplayBufferStatus")],
+                timeout=REQUEST_TIMEOUT,
+            )
+            if not (stream.ok() and record.ok()):
+                return False
+            if news == self._outputs.news:  # else an event is newer than these answers, so ask again
+                # OBS refuses the replay question when the replay buffer is switched off in its settings.
+                self._outputs.check(stream.responseData, record.responseData, replay.responseData if replay.ok() else None)
+                return True
+        return False
+
     def _input_changed(self, name: str, **change) -> None:
         self._input_news[name] = self._input_news.get(name, {}) | change
         if name in self._inputs:
@@ -219,5 +273,8 @@ class RealObs:
             self._input_changed(data["inputName"], mul=data["inputVolumeMul"])
         elif event == "InputMuteStateChanged":
             self._input_changed(data["inputName"], muted=data["inputMuted"])
+        elif self._outputs.on_event(event, data or {}):
+            if self._client:
+                self._publish(self._outputs.view())
         elif event in REFRESH_ON:
             self._refresh_wanted.set()

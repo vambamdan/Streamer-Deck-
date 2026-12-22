@@ -1,7 +1,7 @@
 # Streamer Deck
 
-Turns an iPad into a control deck for OBS scenes and volume over home Wi-Fi. Stream controls and
-macros come in later phases; see `STREAMER_DECK_KICKOFF.md`.
+Turns an iPad into a control deck for OBS scenes, volume, recording and streaming over home Wi-Fi.
+Macros come in a later phase; see `STREAMER_DECK_KICKOFF.md`.
 
 ## First-time setup on the PC
 
@@ -42,6 +42,14 @@ Run `.\start.cmd` and leave the window open. It prints the address, a QR code an
 - **OBS mix** strips change one source inside OBS. **Windows app** strips change that program in the
   Windows volume mixer, so they also change what you hear.
 - Tap the name under a strip's title to choose what it controls. The choice is saved in `config.yaml`.
+
+## Show controls (on every page)
+
+- **Mic:** tap to mute or unmute. It controls the strip with id `mic` in `config.yaml`.
+- **Stream:** hold for one second to start or end. **Recording:** tap to start, hold to stop.
+- **Replay:** needs OBS > Settings > Output > Replay Buffer > **Enable Replay Buffer**. Tap once to
+  start it, then tap to save the last moments.
+- A dashed red button means trouble: the stream is reconnecting, didn't start or stopped by itself.
 
 ## Keeping the same address
 

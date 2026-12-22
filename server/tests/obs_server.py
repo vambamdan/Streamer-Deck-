@@ -23,6 +23,11 @@ class ObsServer:
         self.duration = 300
         self.inputs = {"Mic/Aux": [1.0, False], "Desktop Audio": [0.5, True]}
         self.silent_inputs = ["Display Capture"]  # inputs without sound
+        self.stream = {"outputActive": False, "outputReconnecting": False, "outputDuration": 0,
+                       "outputSkippedFrames": 0, "outputTotalFrames": 0}
+        self.record = {"outputActive": False, "outputPaused": False, "outputDuration": 0}
+        self.replay = False  # None: switched off in OBS's settings
+        self.stream_fails = False
         self.on_batch = None
         self.ready = True
         self.silent = False
@@ -85,6 +90,13 @@ class ObsServer:
         self.inputs[name][1] = muted
         await self.event("InputMuteStateChanged", inputName=name, inputMuted=muted)
 
+    async def output(self, name, state, active=None):
+        """Announces a state, first changing whether the output runs if `active` is given."""
+        if active is not None:
+            getattr(self, name.lower())["outputActive"] = active
+        await self.event(f"{name}StateChanged", outputActive=getattr(self, name.lower())["outputActive"],
+                         outputState=f"OBS_WEBSOCKET_OUTPUT_{state}")
+
     async def _answer(self, kind, data):
         if not self.ready:
             return 207, None
@@ -101,6 +113,36 @@ class ObsServer:
             case "GetCurrentSceneTransition":
                 duration = None if self.transition == "Cut" else self.duration
                 return 100, {"transitionName": self.transition, "transitionDuration": duration}
+            case "GetStreamStatus":
+                return 100, dict(self.stream)
+            case "GetRecordStatus":
+                return 100, dict(self.record)
+            case "GetReplayBufferStatus":
+                return (604, None) if self.replay is None else (100, {"outputActive": self.replay})
+            case "StartStream" | "StartRecord":
+                name = kind[5:]
+                if getattr(self, name.lower())["outputActive"]:
+                    return 500, None
+                await self.output(name, "STARTING")
+                if name == "Stream" and self.stream_fails:
+                    await self.output(name, "STOPPED")
+                else:
+                    await self.output(name, "STARTED", active=True)
+            case "StopStream" | "StopRecord":
+                name = kind[4:]
+                if not getattr(self, name.lower())["outputActive"]:
+                    return 501, None
+                await self.output(name, "STOPPING")
+                await self.output(name, "STOPPED", active=False)
+            case "StartReplayBuffer":
+                if self.replay is None:
+                    return 604, None
+                self.replay = True
+                await self.event("ReplayBufferStateChanged", outputActive=True, outputState="OBS_WEBSOCKET_OUTPUT_STARTED")
+            case "SaveReplayBuffer":
+                if not self.replay:
+                    return 501, None
+                await self.event("ReplayBufferSaved", savedReplayPath="C:/private/replay.mkv")
             case "GetInputList":
                 return 100, {"inputs": [{"inputName": n} for n in [*self.inputs, *self.silent_inputs]]}
             case "GetInputVolume" | "GetInputMute" | "SetInputVolume" | "SetInputMute" if data["inputName"] not in self.inputs:

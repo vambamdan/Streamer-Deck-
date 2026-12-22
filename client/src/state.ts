@@ -15,6 +15,15 @@ export interface Channel {
   muted: boolean | null;
 }
 
+/** The stream or the recording. */
+export interface Output {
+  state: "off" | "starting" | "on" | "reconnecting" | "paused" | "stopping";
+  /** How long it has been running. */
+  ms: number;
+  /** Set when it failed to start, or stopped without being asked to. */
+  problem: "not_started" | "ended" | null;
+}
+
 export interface DeckState {
   deck: { fake: boolean; durations_ms: number[] };
   obs: {
@@ -24,6 +33,10 @@ export interface DeckState {
     transitions: { name: string; fixed: boolean }[];
     transition: string | null;
     duration_ms: number | null;
+    /** These three are null whenever the PC doesn't know, so an old state is never shown. */
+    stream: (Output & { dropped: number; dropping: boolean }) | null;
+    record: Output | null;
+    replay: { state: "unavailable" | "off" | "on"; saves: number } | null;
   };
   /** Keyed by channel id, in display order. */
   channels: Record<string, Channel>;

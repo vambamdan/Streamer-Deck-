@@ -255,6 +255,127 @@ input:focus-visible {
   font-weight: 600;
 }
 
+/* --- show controls, on every page --- */
+
+.showbar {
+  flex-shrink: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.show {
+  position: relative;
+  min-width: 0;
+  min-height: 80px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 8px 12px;
+  border: 3px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  overflow: hidden;
+}
+
+.show svg {
+  flex-shrink: 0;
+}
+
+.show .label {
+  position: relative; /* above the hold fill */
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.show .title {
+  font-size: 22px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.show .note {
+  font-size: 15px;
+  color: var(--muted);
+}
+
+.show.mic {
+  border-color: var(--text);
+}
+
+.show.running {
+  border-color: var(--gold);
+  background: var(--gold);
+  color: var(--ink);
+}
+
+.show.mic.muted {
+  border-color: var(--red);
+  background: var(--red);
+  color: #fff;
+}
+
+.show.problem {
+  border-color: var(--red);
+  border-style: dashed;
+}
+
+.show.running .note,
+.show.muted .note,
+.show.problem .note {
+  color: inherit;
+}
+
+.show.failed {
+  border-color: var(--red);
+  border-style: dashed;
+}
+
+.show.mic.muted.failed {
+  border-color: var(--text);
+}
+
+.show:disabled {
+  border-color: var(--line);
+  opacity: 0.45;
+}
+
+.show.busy:disabled {
+  border-color: var(--text);
+  opacity: 1;
+}
+
+.show.pending,
+.show:not(.hold):not(.mic):active {
+  border-color: var(--text);
+}
+
+.show.hold {
+  touch-action: none;
+}
+
+/* Fills from the left while held; full means it counts. */
+.show.hold::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #6e5a2e;
+  transform: scaleX(0);
+  transform-origin: left;
+}
+
+.show.hold.running::before {
+  background: #f3eee4;
+}
+
+.show.hold.holding::before {
+  transform: scaleX(1);
+  transition: transform 1s linear;
+}
+
 /* --- mixer --- */
 
 .mixer {
@@ -569,6 +690,24 @@ input:focus-visible {
   .link {
     font-size: 14px;
   }
+  .showbar {
+    gap: 8px;
+  }
+  .show {
+    min-height: 60px;
+    gap: 8px;
+    padding: 4px 6px;
+  }
+  .show svg {
+    width: 26px;
+    height: 26px;
+  }
+  .show .title {
+    font-size: 16px;
+  }
+  .show .note {
+    font-size: 13px;
+  }
   .scenes {
     grid-auto-rows: minmax(92px, 1fr);
     gap: 8px;
@@ -621,6 +760,19 @@ input:focus-visible {
   }
 }
 
+@media (max-width: 500px) {
+  .status {
+    flex-wrap: wrap;
+    gap: 2px 12px;
+  }
+  .status h1 {
+    flex-basis: 100%;
+  }
+  .showbar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 /* A phone on its side: give the faders all the height there is. */
 @media (max-height: 480px) {
   .deck {
@@ -632,6 +784,12 @@ input:focus-visible {
     min-height: 26px;
   }
   .mute {
-    min-height: 64px;
+    min-height: 44px;
+  }
+  .mute svg {
+    display: none;
+  }
+  .show {
+    min-height: 48px;
   }
 }

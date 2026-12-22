@@ -84,6 +84,22 @@ def test_actions_change_obs_and_update_devices(web, token, obs):
         assert (obs.scene, obs.transition, obs.duration_ms) == ("Gameplay", "Cut", 500)
 
 
+def test_show_controls(web, token, obs):
+    with web.websocket_connect(WS) as socket:
+        hello(socket, token)
+        for action, key in ("stream.set", "obs.stream"), ("record.set", "obs.record"):
+            error, changes = act(socket, action, {"on": True})
+            assert error is None and changes[key]["state"] == "on"
+            assert act(socket, action, {"on": True}) == (None, {})  # a second tap changes nothing
+            error, changes = act(socket, action, {"on": False})
+            assert error is None and changes[key]["state"] == "off"
+            assert act(socket, action, {})[0] == "bad_arguments"
+            assert act(socket, action, {"on": 1})[0] == "bad_arguments"
+        assert act(socket, "replay.save", {})[0] == "obs_refused"
+        assert act(socket, "replay.start", {})[1]["obs.replay"]["state"] == "on"
+        assert act(socket, "replay.save", {})[1]["obs.replay"]["saves"] == 1
+
+
 @pytest.mark.parametrize("args", [{}, {"scene": 5}, {"scene": "A", "extra": 1}, None, []])
 def test_malformed_arguments_are_refused(web, token, args):
     with web.websocket_connect(WS) as socket:

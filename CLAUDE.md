@@ -10,7 +10,8 @@ Full reference: `STREAMER_DECK_KICKOFF.md`. Read the relevant section before sta
 **Phases 1 (scenes, pairing) and 2 (volume): done. The user tested them on the real iPad and real OBS on 2026-12-22 and reported that it worked perfectly.**
 The user gave no per-feature results. OBS crashes and reconnects are confirmed only with the stand-in (`server/tests/obs_server.py`).
 Still open from phase 2: test whether an app's Windows volume changes what OBS captures (kickoff pitfall 4), and document it.
-Next: phase 3 (show controls).
+**Phase 3 (show controls): built, waiting for the user's test recording on the real iPad and real OBS.** Tested only with stand-ins so far; no real stream or recording was started.
+Next: phase 4 (hardening).
 V1 = phases 0-4. Finish, demonstrate and commit each phase before starting the next.
 
 ## Architecture
@@ -21,6 +22,9 @@ iPad (Safari) <-> HTTP + WebSocket <-> Python server on the PC <-> OBS (`localho
 - The iPad never talks to OBS and never sees the OBS password.
 - OBS and audio sit behind interfaces, each with a fake for tests.
 - `mixer.py` turns OBS inputs and Windows apps into channels. Sliders are 0-1; for OBS, volume = slider cubed.
+- `obs/outputs.py` follows the stream, recording and replay buffer from OBS events plus a status check every second. When OBS is gone they are `null`, never an old "live".
+- The mic button on every page controls the channel with id `mic`.
+- Starting or stopping the stream and stopping a recording need a one-second hold. A press must begin on the button it triggers.
 - Never show an old mute state: when OBS is loading or gone, a channel shows no state at all.
 - Windows audio (COM) runs on one dedicated worker thread, never on the async loop.
 
@@ -41,7 +45,7 @@ iPad (Safari) <-> HTTP + WebSocket <-> Python server on the PC <-> OBS (`localho
 
 - Device sends `hello` (with token), `ping`, `sync`, `action`. Each carries `t`, the device's clock, so taps delayed by a Wi-Fi dropout are refused (`too_late`).
 - Server sends `state` (full), `patch` (`rev` + 1 each time; a gap triggers `sync`), `result`, `pong`.
-- Actions are registered in `server/deck/app.py`: `scene.switch`, `transition.set`, `transition.duration`, `volume.set`, `volume.mute`, `channel.assign`.
+- Actions are registered in `server/deck/app.py`: `scene.switch`, `transition.set`, `transition.duration`, `volume.set`, `volume.mute`, `channel.assign`, `stream.set`, `record.set`, `replay.start`, `replay.save`.
 - Different actions run at the same time; the same action on the same channel keeps its order.
 - Close codes: 4400 bad message, 4401 not paired.
 

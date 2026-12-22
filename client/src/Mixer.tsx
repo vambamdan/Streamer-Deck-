@@ -11,7 +11,7 @@ const MIN_TRAVEL_PX = 160;
 
 const TYPES: Record<Channel["kind"], string> = { obs: "OBS mix", app: "Windows app", master: "All PC sound" };
 
-interface Taps {
+export interface Taps {
   tap: (key: string, action: string, args: Record<string, unknown>) => void;
   mark: (key: string) => string;
   fail: (key: string, error: string) => void;

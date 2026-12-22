@@ -34,6 +34,14 @@ class DurationArgs(Args):
     ms: DurationMs
 
 
+class SwitchArgs(Args):
+    on: bool
+
+
+class NoArgs(Args):
+    pass
+
+
 ChannelId = Annotated[str, Field(max_length=31)]
 
 
@@ -71,6 +79,24 @@ def register_obs_actions(actions: ActionRegistry, obs: ObsAdapter) -> None:
     actions.register("scene.switch", SceneArgs, switch_scene)
     actions.register("transition.set", TransitionArgs, set_transition)
     actions.register("transition.duration", DurationArgs, set_duration)
+
+    # The device says which state it wants, so a double tap can never undo itself.
+    async def set_streaming(args: SwitchArgs) -> None:
+        await obs.set_streaming(args.on)
+
+    async def set_recording(args: SwitchArgs) -> None:
+        await obs.set_recording(args.on)
+
+    async def start_replay(args: NoArgs) -> None:
+        await obs.start_replay()
+
+    async def save_replay(args: NoArgs) -> None:
+        await obs.save_replay()
+
+    actions.register("stream.set", SwitchArgs, set_streaming)
+    actions.register("record.set", SwitchArgs, set_recording)
+    actions.register("replay.start", NoArgs, start_replay)
+    actions.register("replay.save", NoArgs, save_replay)
 
 
 def register_mixer_actions(actions: ActionRegistry, mixer: Mixer) -> None:

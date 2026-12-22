@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { Connection, Snapshot } from "./connection.ts";
 import { explain } from "./errors.ts";
 import { Mixer } from "./Mixer.tsx";
+import { ShowBar } from "./ShowBar.tsx";
 import type { DeckState } from "./state.ts";
 
 const FAILURE_SHOWN_MS = 3000;
@@ -67,6 +68,11 @@ export function Deck({ connection, snapshot }: { connection: Connection; snapsho
     <div className="deck">
       <header className="status">
         <h1>{usable ? `On screen: ${obs.scene}` : "Streamer Deck"}</h1>
+        {usable && obs.stream && obs.stream.state !== "off" && (
+          <span className={`link${obs.stream.dropping ? " bad" : ""}`}>
+            {obs.stream.dropping ? "Dropping frames: " : "Dropped frames: "}{obs.stream.dropped}
+          </span>
+        )}
         {state?.deck.fake && <span className="link">Fake OBS</span>}
         <span className={`link${usable ? "" : " bad"}`}>{usable ? "OBS connected" : "OBS not connected"}</span>
         <span className={`link${online ? "" : " bad"}`}>
@@ -106,6 +112,8 @@ export function Deck({ connection, snapshot }: { connection: Connection; snapsho
           {!online && <Trouble online={online} />}
         </section>
       )}
+
+      <ShowBar state={state} online={online} taps={{ tap, mark, fail }} />
 
       <footer className="dock">
         <div className="choice" role="group" aria-label="Page">
