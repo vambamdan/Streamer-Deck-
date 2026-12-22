@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { Connection, Snapshot } from "./connection.ts";
 import { explain } from "./errors.ts";
+import { Mixer } from "./Mixer.tsx";
 import type { DeckState } from "./state.ts";
 
 const FAILURE_SHOWN_MS = 3000;
@@ -32,7 +33,8 @@ function useTaps(connection: Connection) {
   }
 
   const mark = (key: string) => (pending === key ? " pending" : failure?.key === key ? " failed" : "");
-  return { tap, mark, failure };
+  const fail = (key: string, error: string) => setFailure({ key, error });
+  return { tap, mark, fail, failure };
 }
 
 function columnsFor(count: number): number {
@@ -52,7 +54,8 @@ function useWindowSize() {
 }
 
 export function Deck({ connection, snapshot }: { connection: Connection; snapshot: Snapshot }) {
-  const { tap, mark, failure } = useTaps(connection);
+  const { tap, mark, fail, failure } = useTaps(connection);
+  const [page, setPage] = useState<"Scenes" | "Volume">("Scenes");
   useWindowSize();
   const { online, synced, latencyMs } = snapshot;
   const state = synced?.state;
@@ -73,49 +76,65 @@ export function Deck({ connection, snapshot }: { connection: Connection; snapsho
 
       {failure && <p className="notice" role="alert">{explain(failure.error)}</p>}
 
-      <section className="stage" aria-label="Scenes">
-        {obs && (
-          <div className={`scenes${obs.scenes.length <= 6 ? " few" : ""}${usable ? "" : " dim"}`} style={{ "--columns": columnsFor(obs.scenes.length) } as CSSProperties}>
-            {obs.scenes.map((scene) => {
-              const live = usable && scene === obs.scene;
-              const key = `scene:${scene}`;
-              return (
+      {page === "Scenes" ? (
+        <section className="stage" aria-label="Scenes">
+          {obs && (
+            <div className={`scenes${obs.scenes.length <= 6 ? " few" : ""}${usable ? "" : " dim"}`} style={{ "--columns": columnsFor(obs.scenes.length) } as CSSProperties}>
+              {obs.scenes.map((scene) => {
+                const live = usable && scene === obs.scene;
+                const key = `scene:${scene}`;
+                return (
+                  <button
+                    key={scene}
+                    className={`scene${live ? " live" : ""}${mark(key)}`}
+                    aria-pressed={live}
+                    disabled={!usable}
+                    onClick={() => tap(key, "scene.switch", { scene })}
+                  >
+                    <span className="name">{scene}</span>
+                    <span className="note">{mark(key) === " failed" ? "Didn't switch" : live ? "▶ On screen" : ""}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          {!usable && <Trouble online={online} status={obs?.status} />}
+        </section>
+      ) : (
+        <section className="stage" aria-label="Volume">
+          {state && <Mixer connection={connection} state={state} online={online} taps={{ tap, mark, fail }} />}
+          {!online && <Trouble online={online} />}
+        </section>
+      )}
+
+      <footer className="dock">
+        <div className="choice" role="group" aria-label="Page">
+          {(["Scenes", "Volume"] as const).map((name) => (
+            <button key={name} className={`chip tab${page === name ? " chosen" : ""}`} aria-pressed={page === name} onClick={() => setPage(name)}>
+              {name}
+            </button>
+          ))}
+        </div>
+        {page === "Scenes" && obs && obs.transitions.length > 0 && (
+          <div className={`transitions${usable ? "" : " dim"}`}>
+            <div className="choice" role="group" aria-label="Transition">
+              <span>Transition</span>
+              {obs.transitions.map(({ name }) => (
                 <button
-                  key={scene}
-                  className={`scene${live ? " live" : ""}${mark(key)}`}
-                  aria-pressed={live}
+                  key={name}
+                  className={`chip${name === obs.transition ? " chosen" : ""}${mark(`transition:${name}`)}`}
+                  aria-pressed={name === obs.transition}
                   disabled={!usable}
-                  onClick={() => tap(key, "scene.switch", { scene })}
+                  onClick={() => tap(`transition:${name}`, "transition.set", { transition: name })}
                 >
-                  <span className="name">{scene}</span>
-                  <span className="note">{mark(key) === " failed" ? "Didn't switch" : live ? "▶ On screen" : ""}</span>
+                  {name}
                 </button>
-              );
-            })}
+              ))}
+            </div>
+            <Durations state={state!} usable={usable} fixed={fixed} tap={tap} mark={mark} />
           </div>
         )}
-        {!usable && <Trouble online={online} status={obs?.status} />}
-      </section>
-
-      {obs && obs.transitions.length > 0 && (
-        <footer className={`dock${usable ? "" : " dim"}`}>
-          <div className="choice" role="group" aria-label="Transition">
-            <span>Transition</span>
-            {obs.transitions.map(({ name }) => (
-              <button
-                key={name}
-                className={`chip${name === obs.transition ? " chosen" : ""}${mark(`transition:${name}`)}`}
-                aria-pressed={name === obs.transition}
-                disabled={!usable}
-                onClick={() => tap(`transition:${name}`, "transition.set", { transition: name })}
-              >
-                {name}
-              </button>
-            ))}
-          </div>
-          <Durations state={state!} usable={usable} fixed={fixed} tap={tap} mark={mark} />
-        </footer>
-      )}
+      </footer>
     </div>
   );
 }

@@ -1,17 +1,29 @@
-"""What the deck needs from Windows audio. The real pycaw adapter arrives in phase 2."""
+"""What the deck needs from Windows audio. Implemented by the real adapter and the fake."""
 
-from dataclasses import dataclass
+from collections.abc import Callable
+from dataclasses import dataclass, field
 from typing import Protocol
 
 
-@dataclass
-class AppAudio:
-    process: str  # for example "Discord.exe"; covers all of that app's sessions
-    volume: float  # 0.0 to 1.0
+@dataclass(frozen=True)
+class Level:
+    volume: float  # 0.0 to 1.0, as in the Windows volume mixer
     muted: bool
 
 
+@dataclass(frozen=True)
+class AudioSnapshot:
+    master: Level | None = None  # None when the PC has no sound output
+    apps: dict[str, Level] = field(default_factory=dict)  # by program, such as "Discord.exe"
+
+
+OnAudio = Callable[[AudioSnapshot], None]
+
+
 class AudioAdapter(Protocol):
-    async def list_apps(self) -> list[AppAudio]: ...
-    async def set_volume(self, process: str, volume: float) -> None: ...
-    async def set_muted(self, process: str, muted: bool) -> None: ...
+    """`process` is a program's file name, or None for the PC's master volume."""
+
+    async def start(self, on_change: OnAudio) -> None: ...
+    async def stop(self) -> None: ...
+    async def set_volume(self, process: str | None, volume: float) -> None: ...
+    async def set_muted(self, process: str | None, muted: bool) -> None: ...

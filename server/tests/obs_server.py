@@ -21,6 +21,9 @@ class ObsServer:
         self.scene = "Facecam"
         self.transition = "Fade"
         self.duration = 300
+        self.inputs = {"Mic/Aux": [1.0, False], "Desktop Audio": [0.5, True]}
+        self.silent_inputs = ["Display Capture"]  # inputs without sound
+        self.on_batch = None
         self.ready = True
         self.silent = False
         self.clients = set()
@@ -54,20 +57,33 @@ class ObsServer:
             await self._send(socket, 2, {"negotiatedRpcVersion": 1})
             self.clients.add(socket)
             async for raw in socket:
-                request = msgpack.unpackb(raw)["d"]
+                message = msgpack.unpackb(raw)
+                request = message["d"]
                 if self.silent:
                     continue
-                code, data = await self._answer(request["requestType"], request.get("requestData"))
-                await self._send(socket, 7, {
-                    "requestType": request["requestType"],
-                    "requestId": request["requestId"],
-                    "requestStatus": {"result": code == 100, "code": code},
-                    "responseData": data,
-                })
+                if message["op"] == 8:
+                    results = [await self._result(r) for r in request["requests"]]
+                    if self.on_batch:
+                        await self.on_batch()
+                    await self._send(socket, 9, {"requestId": request["requestId"], "results": results})
+                    continue
+                await self._send(socket, 7, await self._result(request) | {"requestId": request["requestId"]})
         except ConnectionClosed:
             pass
         finally:
             self.clients.discard(socket)
+
+    async def _result(self, request):
+        code, data = await self._answer(request["requestType"], request.get("requestData"))
+        return {
+            "requestType": request["requestType"],
+            "requestStatus": {"result": code == 100, "code": code},
+            "responseData": data,
+        }
+
+    async def mute(self, name, muted):
+        self.inputs[name][1] = muted
+        await self.event("InputMuteStateChanged", inputName=name, inputMuted=muted)
 
     async def _answer(self, kind, data):
         if not self.ready:
@@ -85,6 +101,19 @@ class ObsServer:
             case "GetCurrentSceneTransition":
                 duration = None if self.transition == "Cut" else self.duration
                 return 100, {"transitionName": self.transition, "transitionDuration": duration}
+            case "GetInputList":
+                return 100, {"inputs": [{"inputName": n} for n in [*self.inputs, *self.silent_inputs]]}
+            case "GetInputVolume" | "GetInputMute" | "SetInputVolume" | "SetInputMute" if data["inputName"] not in self.inputs:
+                return 604, None
+            case "GetInputVolume":
+                return 100, {"inputVolumeMul": self.inputs[data["inputName"]][0]}
+            case "GetInputMute":
+                return 100, {"inputMuted": self.inputs[data["inputName"]][1]}
+            case "SetInputVolume":
+                self.inputs[data["inputName"]][0] = data["inputVolumeMul"]
+                await self.event("InputVolumeChanged", inputName=data["inputName"], inputVolumeMul=data["inputVolumeMul"])
+            case "SetInputMute":
+                await self.mute(data["inputName"], data["inputMuted"])
             case "SetCurrentProgramScene":
                 if data["sceneName"] not in self.scenes:
                     return 600, None

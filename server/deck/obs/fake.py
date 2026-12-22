@@ -11,6 +11,7 @@ class FakeObs:
         self.scene = "Facecam"
         self.transition = "Fade"
         self.duration_ms = 300
+        self.inputs = {name: {"mul": 1.0, "muted": False} for name in ("Desktop Audio", "Mic/Aux", "Browser")}
         self.online = True
         self._publish: Publish = lambda changes: None
 
@@ -31,6 +32,7 @@ class FakeObs:
                 "obs.transitions": self.transitions,
                 "obs.transition": self.transition,
                 "obs.duration_ms": self.duration_ms,
+                "obs.inputs": self.inputs,
             })
         else:
             self._publish({"obs.status": "offline"})
@@ -49,6 +51,17 @@ class FakeObs:
         self._require(True)
         self.duration_ms = ms
         self._publish({"obs.duration_ms": ms})
+
+    async def set_input_volume(self, name: str, mul: float) -> None:
+        self._change_input(name, mul=mul)
+
+    async def set_input_muted(self, name: str, muted: bool) -> None:
+        self._change_input(name, muted=muted)
+
+    def _change_input(self, name: str, **change) -> None:
+        self._require(name in self.inputs)
+        self.inputs = self.inputs | {name: self.inputs[name] | change}
+        self._publish({"obs.inputs": self.inputs})
 
     def _require(self, known: bool) -> None:
         if not self.online:

@@ -2,7 +2,7 @@
 
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import FastAPI, WebSocket
 from fastapi.responses import JSONResponse
@@ -14,6 +14,7 @@ from .audio.base import AudioAdapter
 from .auth import DeviceBook, Pairing, PairingError
 from .config import Config, DurationMs
 from .connection import DeviceConnection
+from .mixer import Mixer, Save
 from .network import LocalOnly
 from .obs.base import INITIAL_OBS_STATE, ObsAdapter
 from .state import StateStore
@@ -31,6 +32,25 @@ class TransitionArgs(Args):
 
 class DurationArgs(Args):
     ms: DurationMs
+
+
+ChannelId = Annotated[str, Field(max_length=31)]
+
+
+class VolumeArgs(Args):
+    channel: ChannelId
+    level: Annotated[float, Field(ge=0, le=1, allow_inf_nan=False)]
+
+
+class MuteArgs(Args):
+    channel: ChannelId
+    muted: bool
+
+
+class AssignArgs(Args):
+    channel: ChannelId
+    kind: Literal["obs", "app"] | None
+    target: Annotated[str, Field(min_length=1, max_length=300)] | None
 
 
 class PairRequest(BaseModel):
@@ -53,6 +73,21 @@ def register_obs_actions(actions: ActionRegistry, obs: ObsAdapter) -> None:
     actions.register("transition.duration", DurationArgs, set_duration)
 
 
+def register_mixer_actions(actions: ActionRegistry, mixer: Mixer) -> None:
+    async def set_level(args: VolumeArgs) -> None:
+        await mixer.set_level(args.channel, args.level)
+
+    async def set_muted(args: MuteArgs) -> None:
+        await mixer.set_muted(args.channel, args.muted)
+
+    async def assign(args: AssignArgs) -> None:
+        await mixer.assign(args.channel, args.kind, args.target)
+
+    actions.register("volume.set", VolumeArgs, set_level)
+    actions.register("volume.mute", MuteArgs, set_muted)
+    actions.register("channel.assign", AssignArgs, assign)
+
+
 def create_app(
     config: Config,
     obs: ObsAdapter,
@@ -60,24 +95,30 @@ def create_app(
     client_dir: Path,
     book: DeviceBook,
     pairing: Pairing,
+    save_channel: Save = lambda id, kind, target: None,
     fake: bool = False,
 ) -> FastAPI:
     store = StateStore({
         "deck": {"fake": fake, "durations_ms": config.transitions.durations_ms},
         "obs": INITIAL_OBS_STATE,
+        "channels": {channel.id: None for channel in config.channels},
+        "audio": {"apps": [], "inputs": []},
     })
+    mixer = Mixer(config.channels, obs, audio, store.patch, save_channel)
+    store.patch(mixer.view())
     actions = ActionRegistry()
     register_obs_actions(actions, obs)
+    register_mixer_actions(actions, mixer)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
-        await obs.start(store.patch)
+        await audio.start(mixer.on_audio)
+        await obs.start(mixer.on_obs)
         yield
         await obs.stop()
+        await audio.stop()
 
     app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
-    app.state.store = store
-    app.state.audio = audio  # used from phase 2
     app.add_middleware(LocalOnly)
 
     @app.middleware("http")

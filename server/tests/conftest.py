@@ -4,7 +4,7 @@ from fastapi.testclient import TestClient
 from deck.app import create_app
 from deck.audio.fake import FakeAudio
 from deck.auth import DeviceBook, Pairing
-from deck.config import Config
+from deck.config import ChannelConfig, Config
 from deck.obs.fake import FakeObs
 
 
@@ -37,8 +37,23 @@ def token(book):
 
 
 @pytest.fixture
-def app(obs, client_dir, book, pairing):
-    return create_app(Config(), obs, FakeAudio(), client_dir, book, pairing)
+def audio():
+    return FakeAudio()
+
+
+@pytest.fixture
+def config():
+    return Config(channels=[
+        ChannelConfig(id="mic", name="Mic", kind="obs", target="Mic/Aux"),
+        ChannelConfig(id="discord", name="Discord", kind="app", target="discord.EXE"),
+        ChannelConfig(id="alerts", name="Alerts", kind="obs"),
+        ChannelConfig(id="master", name="Master", kind="master"),
+    ])
+
+
+@pytest.fixture
+def app(config, obs, audio, client_dir, book, pairing):
+    return create_app(config, obs, audio, client_dir, book, pairing)
 
 
 @pytest.fixture

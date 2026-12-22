@@ -1,6 +1,6 @@
 # Streamer Deck
 
-Turns an iPad into a control deck for OBS over home Wi-Fi. Windows audio, stream controls and
+Turns an iPad into a control deck for OBS scenes and volume over home Wi-Fi. Stream controls and
 macros come in later phases; see `STREAMER_DECK_KICKOFF.md`.
 
 ## First-time setup on the PC
@@ -36,6 +36,12 @@ Run `.\start.cmd` and leave the window open. It prints the address, a QR code an
 | `.\start.cmd --fake` | Start with a pretend OBS |
 | `.\start.cmd devices` | List paired devices |
 | `.\start.cmd revoke <id>` | Remove a device |
+
+## Volume strips
+
+- **OBS mix** strips change one source inside OBS. **Windows app** strips change that program in the
+  Windows volume mixer, so they also change what you hear.
+- Tap the name under a strip's title to choose what it controls. The choice is saved in `config.yaml`.
 
 ## Keeping the same address
 

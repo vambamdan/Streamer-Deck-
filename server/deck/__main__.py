@@ -1,6 +1,7 @@
 """Starts the deck server: python -m deck"""
 
 import argparse
+import functools
 import logging
 import os
 import socket
@@ -13,8 +14,9 @@ from dotenv import load_dotenv
 
 from .app import create_app
 from .audio.fake import FakeAudio
+from .audio.windows import WindowsAudio
 from .auth import DeviceBook, Pairing
-from .config import ConfigError, load_config
+from .config import ConfigError, load_config, save_channel
 from .network import lan_ip
 from .obs.fake import FakeObs
 from .obs.real import RealObs
@@ -29,7 +31,7 @@ def print_banner(url: str, fake: bool) -> None:
     code.print_ascii(invert=True)
     print(f"  Open this on the iPad:  {url}")
     if fake:
-        print("  FAKE MODE: buttons control a pretend OBS, not the real one.")
+        print("  FAKE MODE: buttons control a pretend OBS and pretend apps, not the real ones.")
     print("  Press Ctrl+C to stop.\n", flush=True)
 
 
@@ -53,7 +55,8 @@ def revoke_device(device_id: str) -> int:
 
 
 def serve(host: str, fake: bool) -> int:
-    config = load_config(ROOT / "config.yaml")
+    config_path = ROOT / "config.yaml"
+    config = load_config(config_path)
     port = config.server.port
     listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     try:
@@ -63,9 +66,12 @@ def serve(host: str, fake: bool) -> int:
         return 1
     load_dotenv(ROOT / ".env")
     obs = FakeObs() if fake else RealObs(config.obs.port, os.environ.get("OBS_WEBSOCKET_PASSWORD", ""))
+    audio = FakeAudio() if fake else WindowsAudio()
     print_banner(f"http://{'localhost' if host == '127.0.0.1' else lan_ip()}:{port}", fake)
     pairing = Pairing(BOOK, print_code)
-    app = create_app(config, obs, FakeAudio(), ROOT / "client" / "dist", BOOK, pairing, fake)
+    # Choices made in fake mode point at pretend apps, so they are not saved.
+    save = (lambda id, kind, target: None) if fake else functools.partial(save_channel, config_path)
+    app = create_app(config, obs, audio, ROOT / "client" / "dist", BOOK, pairing, save, fake)
     server = uvicorn.Server(uvicorn.Config(
         app, log_level="warning", access_log=False, ws="websockets-sansio",
         ws_max_size=64 * 1024, timeout_graceful_shutdown=2,

@@ -19,6 +19,7 @@ HELLO_TIMEOUT = 5.0
 SILENCE_TIMEOUT = 15.0  # devices ping every 2 seconds
 STALE_AFTER_MS = 1500
 MAX_QUEUED = 200
+MAX_RUNNING = 50
 
 CLOSE_BAD_MESSAGE = 4400
 CLOSE_NOT_PAIRED = 4401
@@ -52,6 +53,8 @@ class DeviceConnection:
         self._book = book
         self._token: Any = None
         self._clock = TapClock()
+        self._running: set[asyncio.Task] = set()
+        self._lanes: dict[tuple, asyncio.Task] = {}  # the newest action of each kind
         self._outbox: asyncio.Queue[dict] = asyncio.Queue(maxsize=MAX_QUEUED)
 
     async def run(self) -> None:
@@ -82,6 +85,8 @@ class DeviceConnection:
         finally:
             unsubscribe()
             writer.cancel()
+            for task in self._running:
+                task.cancel()  # a tap still waiting must not happen after the device is gone
 
     async def _read(self) -> None:
         while True:
@@ -95,7 +100,7 @@ class DeviceConnection:
                 case "sync":
                     self._enqueue(self._store.snapshot())
                 case "action":
-                    await self._run_action(message, lateness)
+                    self._start_action(message, lateness)
                 case _:
                     raise ValueError("unknown message type")
 
@@ -103,8 +108,34 @@ class DeviceConnection:
         if not self._book.is_known(self._token):
             raise NotPaired
 
-    async def _run_action(self, message: dict[str, Any], lateness: float) -> None:
-        result: dict[str, Any] = {"type": "result", "id": str(message["id"])[:40], "ok": True}
+    def _start_action(self, message: dict[str, Any], lateness: float) -> None:
+        """Runs an action without holding up the others, so a stuck app never delays a mic mute.
+
+        Actions of the same kind on the same channel still happen in the order they were tapped.
+        """
+        args = message.get("args")
+        lane = (str(message.get("action")), str(args.get("channel")) if isinstance(args, dict) else "")
+        id = str(message["id"])[:40]
+        if len(self._running) >= MAX_RUNNING:
+            self._enqueue({"type": "result", "id": id, "ok": False, "error": "busy"})
+            return
+        task = asyncio.create_task(self._run_action(id, message, lateness, self._lanes.get(lane)))
+        self._running.add(task)
+        self._lanes[lane] = task
+
+        def finished(_: asyncio.Task) -> None:
+            self._running.discard(task)
+            if self._lanes.get(lane) is task:
+                del self._lanes[lane]
+
+        task.add_done_callback(finished)
+
+    async def _run_action(self, id: str, message: dict[str, Any], lateness: float, before: asyncio.Task | None) -> None:
+        if before:
+            started = time.monotonic()
+            await asyncio.wait({before})
+            lateness += (time.monotonic() - started) * 1000
+        result: dict[str, Any] = {"type": "result", "id": id, "ok": True}
         try:
             if lateness > STALE_AFTER_MS:
                 raise ActionError("too_late")
@@ -131,11 +162,14 @@ class DeviceConnection:
         return message
 
     def _enqueue(self, message: dict) -> None:
-        # A patch dropped here leaves a gap in `rev`, which makes the device ask for a full sync.
-        try:
-            self._outbox.put_nowait(message)
-        except asyncio.QueueFull:
-            pass
+        if self._outbox.full():
+            # The device fell behind. Replace the backlog with the current state, so nothing is missed.
+            while not self._outbox.empty():
+                self._outbox.get_nowait()
+            self._outbox.put_nowait(self._store.snapshot())
+            if message["type"] in ("patch", "state"):
+                return  # already part of that snapshot
+        self._outbox.put_nowait(message)
 
     async def _close(self, code: int) -> None:
         try:

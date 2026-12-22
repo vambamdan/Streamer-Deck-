@@ -1,25 +1,38 @@
-"""Pretend Windows audio for tests."""
+"""Pretend Windows audio for tests and for trying the deck."""
 
 from dataclasses import replace
 
 from ..actions import ActionError
-from .base import AppAudio
+from .base import AudioSnapshot, Level, OnAudio
 
 
 class FakeAudio:
     def __init__(self) -> None:
-        self.apps = {name: AppAudio(name, 1.0, False) for name in ("Discord.exe", "Spotify.exe", "Game.exe")}
+        self.master = Level(0.8, False)
+        self.apps = {name: Level(1.0, False) for name in ("Discord.exe", "Spotify.exe", "Game.exe")}
+        self._on_change: OnAudio = lambda snapshot: None
 
-    async def list_apps(self) -> list[AppAudio]:
-        return [replace(app) for app in self.apps.values()]
+    async def start(self, on_change: OnAudio) -> None:
+        self._on_change = on_change
+        self.report()
 
-    async def set_volume(self, process: str, volume: float) -> None:
-        self._app(process).volume = min(1.0, max(0.0, volume))
+    async def stop(self) -> None:
+        pass
 
-    async def set_muted(self, process: str, muted: bool) -> None:
-        self._app(process).muted = muted
+    def report(self) -> None:
+        self._on_change(AudioSnapshot(self.master, dict(self.apps)))
 
-    def _app(self, process: str) -> AppAudio:
-        if process not in self.apps:
+    async def set_volume(self, process: str | None, volume: float) -> None:
+        self._change(process, volume=volume)
+
+    async def set_muted(self, process: str | None, muted: bool) -> None:
+        self._change(process, muted=muted)
+
+    def _change(self, process: str | None, **change) -> None:
+        if process is None:
+            self.master = replace(self.master, **change)
+        elif process in self.apps:
+            self.apps[process] = replace(self.apps[process], **change)
+        else:
             raise ActionError("app_not_running")
-        return self.apps[process]
+        self.report()

@@ -7,6 +7,8 @@ const start: Synced = {
   state: {
     deck: { fake: true, durations_ms: [300] },
     obs: { status: "connected", scenes: ["A", "B"], scene: "A", transitions: [], transition: null, duration_ms: null },
+    channels: {},
+    audio: { apps: [], inputs: [] },
   },
 };
 

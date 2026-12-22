@@ -28,7 +28,7 @@ async def until(store, **expected):
 
 @asynccontextmanager
 async def running(server, password=PASSWORD):
-    store = StateStore({"obs": INITIAL_OBS_STATE})
+    store = StateStore({"obs": INITIAL_OBS_STATE | {"inputs": {}}})
     adapter = RealObs(server.port, password, retry_delays=(0.05,))
     await adapter.start(store.patch)
     try:
@@ -66,6 +66,7 @@ async def test_reads_everything_on_connect(server):
             "transitions": [{"name": "Cut", "fixed": True}, {"name": "Fade", "fixed": False}],
             "transition": "Fade",
             "duration_ms": 300,
+            "inputs": {"Mic/Aux": {"mul": 1.0, "muted": False}, "Desktop Audio": {"mul": 0.5, "muted": True}},
         }
 
 
@@ -91,6 +92,63 @@ async def test_follows_changes_made_in_obs(server):
         server.scenes = ["Intro", "Gameplay", "BRB"]
         await server.event("SceneListChanged", scenes=[])
         await until(store, scenes=["Intro", "Gameplay", "BRB"])
+
+
+@scenario
+async def test_input_volume_and_mute_work_both_ways(server):
+    async with running(server) as (obs, store):
+        await until(store, status="connected")
+        await obs.set_input_volume("Mic/Aux", 0.25)
+        await obs.set_input_muted("Mic/Aux", True)
+        await server.mute("Desktop Audio", False)
+        await until(store, inputs={"Mic/Aux": {"mul": 0.25, "muted": True}, "Desktop Audio": {"mul": 0.5, "muted": False}})
+
+
+@scenario
+async def test_a_mute_during_a_full_read_is_not_lost(server):
+    async def mute_after_answering():
+        server.on_batch = None
+        await server.mute("Mic/Aux", True)
+
+    server.on_batch = mute_after_answering
+    async with running(server) as (_, store):
+        await until(store, status="connected")
+        assert store.get("obs.inputs")["Mic/Aux"]["muted"] is True
+
+
+@scenario
+async def test_old_mute_state_never_returns_while_obs_restarts(server):
+    async with running(server) as (_, store):
+        await until(store, status="connected")
+        await server.mute("Mic/Aux", True)
+        await until(store, inputs={"Mic/Aux": {"mul": 1.0, "muted": True}, "Desktop Audio": {"mul": 0.5, "muted": True}})
+        await server.stop()
+        await until(store, status="offline")
+        server.inputs["Mic/Aux"][1] = False
+        server.ready = False
+        await server.start()
+        async with asyncio.timeout(3):
+            while not server.clients:
+                await asyncio.sleep(0.01)
+        await server.mute("Desktop Audio", False)
+        await asyncio.sleep(0.2)
+        assert store.get("obs.inputs") == {}
+        server.ready = True
+        await until(store, status="connected")
+        assert store.get("obs.inputs")["Mic/Aux"]["muted"] is False
+
+
+@scenario
+async def test_mute_state_is_hidden_while_switching_scene_collection(server):
+    async with running(server) as (_, store):
+        await until(store, status="connected")
+        server.ready = False
+        await server.event("CurrentSceneCollectionChanging")
+        await until(store, inputs={})
+        server.ready = True
+        async with asyncio.timeout(3):
+            while not store.get("obs.inputs"):
+                await asyncio.sleep(0.01)
 
 
 @scenario

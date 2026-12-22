@@ -14,7 +14,7 @@ log = logging.getLogger(__name__)
 # Its debug messages include the login exchange.
 logging.getLogger("simpleobsws").setLevel(logging.WARNING)
 
-EVENTS = 1 | 2 | 4 | 16  # General, Config, Scenes, Transitions
+EVENTS = 1 | 2 | 4 | 8 | 16  # General, Config, Scenes, Inputs, Transitions
 AUTH_FAILED_CLOSE_CODE = 4009
 RETRY_DELAYS = (1, 2, 3, 5)
 LOGIN_TIMEOUT = 5
@@ -23,9 +23,13 @@ REQUEST_TIMEOUT = 3
 REFRESH_ON = {
     "SceneListChanged",
     "SceneNameChanged",
+    "CurrentSceneCollectionChanging",
     "CurrentSceneCollectionChanged",
     "CurrentSceneTransitionChanged",
     "CurrentProfileChanged",
+    "InputCreated",
+    "InputRemoved",
+    "InputNameChanged",
 }
 
 
@@ -43,6 +47,8 @@ class RealObs:
         self._supervisor: asyncio.Task | None = None
         self._refresh_wanted = asyncio.Event()
         self._scene_changes = 0
+        self._inputs: dict[str, dict[str, Any]] = {}
+        self._input_news: dict[str, dict[str, Any]] = {}  # events since the last full read began
         self._status = ""
 
     async def start(self, publish: Publish) -> None:
@@ -62,6 +68,12 @@ class RealObs:
 
     async def set_duration(self, ms: int) -> None:
         await self._command("SetCurrentSceneTransitionDuration", {"transitionDuration": ms})
+
+    async def set_input_volume(self, name: str, mul: float) -> None:
+        await self._command("SetInputVolume", {"inputName": name, "inputVolumeMul": mul})
+
+    async def set_input_muted(self, name: str, muted: bool) -> None:
+        await self._command("SetInputMute", {"inputName": name, "inputMuted": muted})
 
     async def _command(self, request: str, data: dict[str, Any]) -> None:
         if self._client is None:
@@ -112,6 +124,7 @@ class RealObs:
             return "offline"
         finally:
             self._client = None
+            self._inputs = {}  # never show an old mute state after a reconnect
             await client.disconnect()
 
     async def _keep_fresh(self, client: simpleobsws.WebSocketClient) -> None:
@@ -125,11 +138,14 @@ class RealObs:
             try:
                 changes = await self._read_everything(client)
             except NotReady:
+                # OBS is loading or switching collections: better no mic state than an old one.
+                self._inputs = {}
+                self._publish({"obs.inputs": {}})
                 await asyncio.sleep(0.5)
                 self._refresh_wanted.set()
                 continue
             self._client = client
-            self._publish(changes)
+            self._publish(changes | {"obs.status": "connected"})
             self._set_status("connected")
 
     def _set_status(self, status: str) -> None:
@@ -152,6 +168,7 @@ class RealObs:
             return response.responseData
 
         scene_changes = self._scene_changes
+        self._input_news = {}
         scenes = await get("GetSceneList")
         transitions = await get("GetSceneTransitionList")
         current = await get("GetCurrentSceneTransition")
@@ -165,9 +182,32 @@ class RealObs:
             "obs.transition": current["transitionName"],
             "obs.duration_ms": current["transitionDuration"],
         }
+        inputs = await self._read_inputs(client, [i["inputName"] for i in (await get("GetInputList"))["inputs"]])
+        # Anything an event told us while we were asking is newer than the answers.
+        self._inputs = {name: values | self._input_news.get(name, {}) for name, values in inputs.items()}
+        changes["obs.inputs"] = self._inputs
         if scene_changes != self._scene_changes:
             del changes["obs.scene"]  # an event delivered something newer while we were asking
         return changes
+
+    async def _read_inputs(self, client: simpleobsws.WebSocketClient, names: list[str]) -> dict[str, dict[str, Any]]:
+        if not names:
+            return {}
+        requests = [
+            simpleobsws.Request(kind, {"inputName": name}) for name in names for kind in ("GetInputVolume", "GetInputMute")
+        ]
+        answers = await client.call_batch(requests, timeout=REQUEST_TIMEOUT)
+        inputs = {}
+        for name, volume, mute in zip(names, answers[::2], answers[1::2]):
+            if volume.ok() and mute.ok():  # OBS refuses these for inputs without sound
+                inputs[name] = {"mul": volume.responseData["inputVolumeMul"], "muted": mute.responseData["inputMuted"]}
+        return inputs
+
+    def _input_changed(self, name: str, **change) -> None:
+        self._input_news[name] = self._input_news.get(name, {}) | change
+        if name in self._inputs:
+            self._inputs = self._inputs | {name: self._inputs[name] | change}
+            self._publish({"obs.inputs": self._inputs})
 
     async def _on_event(self, event: str, data: dict[str, Any] | None) -> None:
         if event == "CurrentProgramSceneChanged":
@@ -175,5 +215,9 @@ class RealObs:
             self._publish({"obs.scene": data["sceneName"]})
         elif event == "CurrentSceneTransitionDurationChanged":
             self._publish({"obs.duration_ms": data["transitionDuration"]})
+        elif event == "InputVolumeChanged":
+            self._input_changed(data["inputName"], mul=data["inputVolumeMul"])
+        elif event == "InputMuteStateChanged":
+            self._input_changed(data["inputName"], muted=data["inputMuted"])
         elif event in REFRESH_ON:
             self._refresh_wanted.set()

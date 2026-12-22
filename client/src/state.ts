@@ -1,5 +1,20 @@
 // The deck's copy of the server's state, and how updates are applied to it.
 
+export interface Channel {
+  name: string;
+  /** "obs" changes a source in the OBS mix; "app" and "master" change Windows volume. */
+  kind: "obs" | "app" | "master";
+  /** The OBS input or the program ("Discord.exe") this controls. Always null for master. */
+  target: string | null;
+  /** unset: nothing chosen yet. missing: chosen, but not running or not in OBS right now. */
+  status: "ready" | "unset" | "missing";
+  /** Slider position from 0 to 1, or null unless ready. */
+  level: number | null;
+  /** Only for "obs" channels that are ready; null also when fully silent. */
+  db: number | null;
+  muted: boolean | null;
+}
+
 export interface DeckState {
   deck: { fake: boolean; durations_ms: number[] };
   obs: {
@@ -10,6 +25,10 @@ export interface DeckState {
     transition: string | null;
     duration_ms: number | null;
   };
+  /** Keyed by channel id, in display order. */
+  channels: Record<string, Channel>;
+  /** What a channel can be pointed at. */
+  audio: { apps: string[]; inputs: string[] };
 }
 
 export interface Synced {

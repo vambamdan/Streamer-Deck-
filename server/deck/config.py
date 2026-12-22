@@ -1,15 +1,17 @@
 """Loads and validates config.yaml."""
 
+import os
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 from ruamel.yaml import YAML
 from ruamel.yaml.error import YAMLError
 
 Port = Annotated[int, Field(ge=1024, le=65535)]
 # OBS itself only accepts 50 to 20000 ms.
 DurationMs = Annotated[int, Field(ge=50, le=20000)]
+ChannelKind = Literal["obs", "app", "master"]
 
 
 class ConfigError(Exception):
@@ -33,10 +35,31 @@ class TransitionConfig(Section):
     durations_ms: Annotated[list[DurationMs], Field(min_length=1, max_length=6)] = [150, 300, 500, 1000]
 
 
+class ChannelConfig(Section):
+    id: Annotated[str, Field(pattern=r"^[a-z][a-z0-9_-]{0,30}$")]
+    name: Annotated[str, Field(min_length=1, max_length=30)]
+    kind: ChannelKind
+    target: str | None = None
+
+    @model_validator(mode="after")
+    def master_has_no_target(self):
+        if self.kind == "master" and self.target is not None:
+            raise ValueError("a master channel controls the whole PC, so it cannot have a target")
+        return self
+
+
 class Config(Section):
     server: ServerConfig = ServerConfig()
     obs: ObsConfig = ObsConfig()
     transitions: TransitionConfig = TransitionConfig()
+    channels: Annotated[list[ChannelConfig], Field(max_length=8)] = []
+
+    @model_validator(mode="after")
+    def channel_ids_are_unique(self):
+        ids = [channel.id for channel in self.channels]
+        if len(ids) != len(set(ids)):
+            raise ValueError("two channels have the same id")
+        return self
 
 
 def load_config(path: Path) -> Config:
@@ -44,6 +67,8 @@ def load_config(path: Path) -> Config:
         raw = YAML(typ="safe").load(path.read_text(encoding="utf-8"))
     except FileNotFoundError:
         raise ConfigError(f"{path.name} is missing.") from None
+    except UnicodeDecodeError:
+        raise ConfigError(f"{path.name} must be saved as UTF-8 text.") from None
     except YAMLError as error:
         raise ConfigError(f"{path.name} is not valid YAML:\n{error}") from None
     try:
@@ -51,3 +76,19 @@ def load_config(path: Path) -> Config:
     except ValidationError as error:
         problems = [f"  {'.'.join(map(str, e['loc'])) or 'file'}: {e['msg']}" for e in error.errors()]
         raise ConfigError(f"{path.name} has a problem:\n" + "\n".join(problems)) from None
+
+
+def save_channel(path: Path, id: str, kind: ChannelKind, target: str | None) -> None:
+    """Changes one channel in config.yaml, keeping comments and everything else as written."""
+    yaml = YAML()
+    yaml.width = 200
+    try:
+        document = yaml.load(path.read_text(encoding="utf-8"))
+        channel = next(c for c in document["channels"] if c["id"] == id)
+    except (YAMLError, UnicodeDecodeError, KeyError, TypeError, StopIteration):
+        raise OSError(f"{path.name} was changed while the deck was running") from None
+    channel["kind"], channel["target"] = kind, target
+    temporary = path.with_suffix(".tmp")
+    with temporary.open("w", encoding="utf-8", newline="\n") as file:
+        yaml.dump(document, file)
+    os.replace(temporary, path)

@@ -7,9 +7,10 @@ Full reference: `STREAMER_DECK_KICKOFF.md`. Read the relevant section before sta
 
 ## Current phase
 
-**Phase 1 (scenes): built, waiting for the user's test on the real iPad and real OBS.**
-Tested so far only in a desktop browser, with a stand-in OBS server (`server/tests/obs_server.py`).
-Basic pairing was moved here from phase 4. Next: phase 2 (volume).
+**Phases 1 (scenes, pairing) and 2 (volume): built, waiting for the user's test on the real iPad and real OBS.**
+OBS parts tested only with stand-ins (`server/tests/obs_server.py`). Windows volume tested on this PC, on a throwaway silent process.
+Still open from phase 2: test whether an app's Windows volume changes what OBS captures (kickoff pitfall 4), and document it.
+Next: phase 3 (show controls).
 V1 = phases 0-4. Finish, demonstrate and commit each phase before starting the next.
 
 ## Architecture
@@ -19,6 +20,8 @@ iPad (Safari) <-> HTTP + WebSocket <-> Python server on the PC <-> OBS (`localho
 - The server owns all state. Clients send actions and render the state they receive.
 - The iPad never talks to OBS and never sees the OBS password.
 - OBS and audio sit behind interfaces, each with a fake for tests.
+- `mixer.py` turns OBS inputs and Windows apps into channels. Sliders are 0-1; for OBS, volume = slider cubed.
+- Never show an old mute state: when OBS is loading or gone, a channel shows no state at all.
 - Windows audio (COM) runs on one dedicated worker thread, never on the async loop.
 
 ## Stack
@@ -38,7 +41,8 @@ iPad (Safari) <-> HTTP + WebSocket <-> Python server on the PC <-> OBS (`localho
 
 - Device sends `hello` (with token), `ping`, `sync`, `action`. Each carries `t`, the device's clock, so taps delayed by a Wi-Fi dropout are refused (`too_late`).
 - Server sends `state` (full), `patch` (`rev` + 1 each time; a gap triggers `sync`), `result`, `pong`.
-- Actions are registered in `server/deck/app.py`: `scene.switch`, `transition.set`, `transition.duration`.
+- Actions are registered in `server/deck/app.py`: `scene.switch`, `transition.set`, `transition.duration`, `volume.set`, `volume.mute`, `channel.assign`.
+- Different actions run at the same time; the same action on the same channel keeps its order.
 - Close codes: 4400 bad message, 4401 not paired.
 
 ## This PC (checked 2026-12-22)

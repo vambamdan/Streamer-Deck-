@@ -236,6 +236,16 @@ input:focus-visible {
   font-weight: 700;
 }
 
+.transitions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 40px;
+}
+
+.chip.tab {
+  min-width: 96px;
+}
+
 .notice {
   color: var(--text);
   background: #4a1416;
@@ -243,6 +253,247 @@ input:focus-visible {
   border-radius: 8px;
   padding: 8px 14px;
   font-weight: 600;
+}
+
+/* --- mixer --- */
+
+.mixer {
+  height: 100%;
+  display: flex;
+  gap: 12px;
+  overflow: auto;
+  touch-action: pan-x;
+}
+
+.strip {
+  flex: 1 0 140px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  padding: 10px;
+  border: 2px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  text-align: center;
+}
+
+.strip h2,
+.strip .type,
+.strip .target > span,
+.strip .target.plain,
+.strip .value {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.strip h2 {
+  font-family: Copperplate, "Copperplate Gothic Bold", "Avenir Next", "Segoe UI", sans-serif;
+  font-size: 24px;
+  flex-shrink: 0;
+}
+
+.strip .type {
+  color: var(--muted);
+  font-size: 14px;
+  flex-shrink: 0;
+}
+
+.strip .target {
+  flex-shrink: 0;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 8px;
+  border: 2px solid var(--line);
+  border-radius: 8px;
+  background: var(--ink);
+}
+
+.strip .target > span {
+  display: block;
+}
+
+.strip .target.plain {
+  line-height: 40px;
+  border-color: transparent;
+  background: none;
+  color: var(--muted);
+}
+
+.fader {
+  --handle: 44px;
+  flex: 1 0 64px;
+  display: flex;
+  justify-content: center;
+  border: 2px solid transparent;
+  border-radius: 8px;
+  cursor: ns-resize;
+  touch-action: none;
+}
+
+.track {
+  position: relative;
+  width: 100%;
+  max-width: 96px;
+  border: 2px solid var(--line);
+  border-radius: 8px;
+  background: var(--ink);
+  overflow: hidden;
+}
+
+.fill,
+.handle {
+  position: absolute;
+  left: 0;
+  right: 0;
+}
+
+.fill {
+  bottom: 0;
+  height: calc(var(--level) * (100% - var(--handle)) + var(--handle) / 2);
+  background: #6e5a2e;
+}
+
+.handle {
+  bottom: calc(var(--level) * (100% - var(--handle)));
+  height: var(--handle);
+  border-radius: 6px;
+  background: var(--gold);
+}
+
+/* The grip line on the handle. */
+.handle::after {
+  content: "";
+  position: absolute;
+  left: 14%;
+  right: 14%;
+  top: calc(50% - 2px);
+  height: 4px;
+  background: var(--ink);
+}
+
+.strip .value {
+  flex-shrink: 0;
+  min-height: 1.3em;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.mute {
+  flex-shrink: 0;
+  width: 100%;
+  min-height: 88px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 3px solid var(--line);
+  border-radius: 8px;
+  background: var(--ink);
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.mute.muted {
+  border-color: var(--red);
+  background: var(--red);
+  color: #fff;
+}
+
+.mute:disabled {
+  opacity: 0.35;
+}
+
+.mute.pending,
+.strip .target.pending,
+.strip .target:active {
+  border-color: var(--text);
+  background: #3a342b;
+  color: var(--text);
+}
+
+.mute.muted.pending {
+  background: #8c2528;
+}
+
+.fader.failed,
+.mute.failed,
+.strip .target.failed {
+  border-color: var(--red);
+  border-style: dashed;
+}
+
+.mute.muted.failed {
+  border-color: var(--text);
+}
+
+.picker {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: calc(env(safe-area-inset-top) + 12px) calc(env(safe-area-inset-right) + 12px)
+    calc(env(safe-area-inset-bottom) + 12px) calc(env(safe-area-inset-left) + 12px);
+  background: rgba(11, 10, 9, 0.85);
+}
+
+.picker .panel {
+  width: 100%;
+  max-width: 760px;
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px;
+  border: 2px solid var(--gold);
+  border-radius: 8px;
+  background: var(--panel);
+}
+
+.picker h2 {
+  font-size: 22px;
+}
+
+.lists {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 18px;
+  overflow-y: auto;
+  touch-action: pan-y;
+}
+
+.list {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.list h3,
+.list p {
+  color: var(--muted);
+  font-size: 16px;
+}
+
+.chip.pick {
+  flex-shrink: 0;
+  padding-top: 6px;
+  padding-bottom: 6px;
+  overflow-wrap: anywhere;
+}
+
+.picker .actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
 }
 
 /* --- pairing --- */
@@ -336,5 +587,51 @@ input:focus-visible {
     min-width: 56px;
     min-height: 44px;
     padding: 0 12px;
+  }
+  .chip.tab {
+    min-width: 80px;
+    min-height: 52px;
+  }
+  .chip.pick {
+    min-height: 52px;
+  }
+  .mixer {
+    gap: 6px;
+  }
+  .strip {
+    flex-basis: 112px;
+    gap: 4px;
+    padding: 6px;
+  }
+  .strip h2 {
+    font-size: 17px;
+  }
+  .strip .type {
+    font-size: 12px;
+  }
+  .fader {
+    --handle: 24px;
+  }
+  .picker .panel {
+    gap: 8px;
+    padding: 10px;
+  }
+  .picker h2 {
+    font-size: 18px;
+  }
+}
+
+/* A phone on its side: give the faders all the height there is. */
+@media (max-height: 480px) {
+  .deck {
+    gap: 6px;
+    padding-top: calc(env(safe-area-inset-top) + 6px);
+    padding-bottom: calc(env(safe-area-inset-bottom) + 6px);
+  }
+  .status {
+    min-height: 26px;
+  }
+  .mute {
+    min-height: 64px;
   }
 }
