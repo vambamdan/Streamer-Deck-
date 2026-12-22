@@ -7,7 +7,9 @@ Full reference: `STREAMER_DECK_KICKOFF.md`. Read the relevant section before sta
 
 ## Current phase
 
-**Phase 0 (setup): proposed, waiting for approval.** Nothing is built yet.
+**Phase 1 (scenes): built, waiting for the user's test on the real iPad and real OBS.**
+Tested so far only in a desktop browser, with a stand-in OBS server (`server/tests/obs_server.py`).
+Basic pairing was moved here from phase 4. Next: phase 2 (volume).
 V1 = phases 0-4. Finish, demonstrate and commit each phase before starting the next.
 
 ## Architecture
@@ -27,11 +29,21 @@ iPad (Safari) <-> HTTP + WebSocket <-> Python server on the PC <-> OBS (`localho
 
 ## Commands
 
-None yet. Phase 0 adds start, test and build commands; list them here.
+- Start: `.\start.cmd` (installs and rebuilds what changed); add `--fake` for a pretend OBS, `--this-pc-only` to stay off the network
+- Devices: `.\start.cmd devices`, `.\start.cmd revoke <id>`
+- Server tests, from `server/`: `.venv\Scripts\python -m pytest -q`
+- Client tests and build, from `client/`: `npm test`, `npm run build`
+
+## Messages (one WebSocket at `/ws`, JSON)
+
+- Device sends `hello` (with token), `ping`, `sync`, `action`. Each carries `t`, the device's clock, so taps delayed by a Wi-Fi dropout are refused (`too_late`).
+- Server sends `state` (full), `patch` (`rev` + 1 each time; a gap triggers `sync`), `result`, `pong`.
+- Actions are registered in `server/deck/app.py`: `scene.switch`, `transition.set`, `transition.duration`.
+- Close codes: 4400 bad message, 4401 not paired.
 
 ## This PC (checked 2026-12-22)
 
-- Native Windows 11, Python 3.14.7, Git 2.55. Node.js is not installed.
+- Native Windows 11, Python 3.14.7, Git 2.55. Node.js 26.15.1.
 - OBS 33.0.3 (Steam), obs-websocket 5.7.6. The WebSocket server is switched off.
 - The Ethernet network is set to Public; the planned firewall rule only covers Private.
 

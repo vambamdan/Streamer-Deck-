@@ -7,11 +7,15 @@ const DEAD_AFTER_MS = 5000;
 const RETRY_AFTER_MS = 1000;
 const CONNECT_TIMEOUT_MS = 2500;
 const RESULT_TIMEOUT_MS = 4000;
+const PAIR_TIMEOUT_MS = 5000;
+const CLOSE_NOT_PAIRED = 4401;
+const TOKEN_KEY = "deck-token";
 
 export interface Snapshot {
   online: boolean;
   synced: Synced | null;
   latencyMs: number | null;
+  paired: boolean;
 }
 
 /** Resolves to null on success, or an error code. */
@@ -19,7 +23,8 @@ type Finish = (error: string | null) => void;
 
 export class Connection {
   private socket: WebSocket | null = null;
-  private snapshot: Snapshot = { online: false, synced: null, latencyMs: null };
+  private token = localStorage.getItem(TOKEN_KEY);
+  private snapshot: Snapshot = { online: false, synced: null, latencyMs: null, paired: this.token !== null };
   private listeners = new Set<() => void>();
   private pending = new Map<string, Finish>();
   private nextId = 1;
@@ -45,6 +50,29 @@ export class Connection {
 
   getSnapshot = () => this.snapshot;
 
+  /** Swaps the code shown on the PC for a token. Resolves to null on success, or an error code. */
+  async pair(code: string, name: string): Promise<string | null> {
+    const abort = new AbortController();
+    const timer = window.setTimeout(() => abort.abort(), PAIR_TIMEOUT_MS);
+    try {
+      const response = await fetch("/api/pair", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code, name }),
+        signal: abort.signal,
+      });
+      const body = await response.json();
+      if (!response.ok) return typeof body.error === "string" ? body.error : "bad_arguments";
+      this.setToken(body.token);
+      this.open();
+      return null;
+    } catch {
+      return "deck_offline";
+    } finally {
+      window.clearTimeout(timer);
+    }
+  }
+
   /** Sends one action. Taps while offline fail at once; they are never saved for later. */
   act(action: string, args: Record<string, unknown>): Promise<string | null> {
     if (!this.snapshot.online) return Promise.resolve("deck_offline");
@@ -66,20 +94,29 @@ export class Connection {
     this.listeners.forEach((listener) => listener());
   }
 
+  private setToken(token: string | null) {
+    this.token = token;
+    if (token === null) localStorage.removeItem(TOKEN_KEY);
+    else localStorage.setItem(TOKEN_KEY, token);
+    this.update({ paired: token !== null });
+  }
+
   private send(message: Record<string, unknown>) {
     this.socket?.send(JSON.stringify({ ...message, t: Math.round(performance.now()) }));
   }
 
   private open() {
     this.drop();
+    if (this.token === null) return;
     const socket = new WebSocket(`ws://${location.host}/ws`);
     this.socket = socket;
     this.openedAt = performance.now();
-    socket.onopen = () => this.send({ type: "hello" });
+    socket.onopen = () => this.send({ type: "hello", token: this.token });
     socket.onmessage = (event) => this.receive(JSON.parse(event.data));
-    socket.onclose = () => {
+    socket.onclose = (event) => {
       this.drop();
-      this.retryLater();
+      if (event.code === CLOSE_NOT_PAIRED) this.setToken(null);
+      else this.retryLater();
     };
   }
 

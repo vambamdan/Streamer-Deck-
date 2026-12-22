@@ -1,0 +1,17 @@
+// Plain-language text for the error codes the server and the connection use.
+
+const MESSAGES: Record<string, string> = {
+  deck_offline: "The PC can't be reached.",
+  timeout: "The PC didn't answer in time.",
+  too_late: "That tap arrived late, so it was ignored. Tap again.",
+  obs_offline: "OBS isn't connected.",
+  obs_timeout: "OBS didn't answer in time.",
+  obs_refused: "OBS refused the change.",
+  wrong_code: "That code is wrong. Check the newest code on the PC.",
+  locked: "Too many wrong codes. Wait 30 seconds, then use the new code on the PC.",
+  bad_arguments: "Use a 6-digit code and a simple device name.",
+};
+
+export function explain(code: string): string {
+  return MESSAGES[code] ?? "Something went wrong on the PC.";
+}

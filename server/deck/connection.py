@@ -10,6 +10,7 @@ from typing import Any
 from fastapi import WebSocket, WebSocketDisconnect
 
 from .actions import ActionError, ActionRegistry
+from .auth import DeviceBook
 from .state import StateStore
 
 log = logging.getLogger(__name__)
@@ -20,6 +21,11 @@ STALE_AFTER_MS = 1500
 MAX_QUEUED = 200
 
 CLOSE_BAD_MESSAGE = 4400
+CLOSE_NOT_PAIRED = 4401
+
+
+class NotPaired(Exception):
+    pass
 
 
 class TapClock:
@@ -39,10 +45,12 @@ class TapClock:
 
 
 class DeviceConnection:
-    def __init__(self, socket: WebSocket, store: StateStore, actions: ActionRegistry):
+    def __init__(self, socket: WebSocket, store: StateStore, actions: ActionRegistry, book: DeviceBook):
         self._socket = socket
         self._store = store
         self._actions = actions
+        self._book = book
+        self._token: Any = None
         self._clock = TapClock()
         self._outbox: asyncio.Queue[dict] = asyncio.Queue(maxsize=MAX_QUEUED)
 
@@ -53,10 +61,14 @@ class DeviceConnection:
                 hello = await self._receive()
             if hello["type"] != "hello":
                 raise ValueError("expected hello")
+            self._token = hello.get("token")
+            self._check_paired()
             self._clock.lateness_ms(hello["t"])
             await self._serve()
         except (WebSocketDisconnect, TimeoutError):
             await self._close(1000)
+        except NotPaired:
+            await self._close(CLOSE_NOT_PAIRED)
         except (ValueError, KeyError, TypeError):
             await self._close(CLOSE_BAD_MESSAGE)
 
@@ -75,6 +87,7 @@ class DeviceConnection:
         while True:
             async with asyncio.timeout(SILENCE_TIMEOUT):
                 message = await self._receive()
+            self._check_paired()  # so revoking a device cuts it off within one ping
             lateness = self._clock.lateness_ms(message["t"])
             match message["type"]:
                 case "ping":
@@ -85,6 +98,10 @@ class DeviceConnection:
                     await self._run_action(message, lateness)
                 case _:
                     raise ValueError("unknown message type")
+
+    def _check_paired(self) -> None:
+        if not self._book.is_known(self._token):
+            raise NotPaired
 
     async def _run_action(self, message: dict[str, Any], lateness: float) -> None:
         result: dict[str, Any] = {"type": "result", "id": str(message["id"])[:40], "ok": True}

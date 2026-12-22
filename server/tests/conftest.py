@@ -3,6 +3,7 @@ from fastapi.testclient import TestClient
 
 from deck.app import create_app
 from deck.audio.fake import FakeAudio
+from deck.auth import DeviceBook, Pairing
 from deck.config import Config
 from deck.obs.fake import FakeObs
 
@@ -21,8 +22,23 @@ def client_dir(tmp_path):
 
 
 @pytest.fixture
-def app(obs, client_dir):
-    return create_app(Config(), obs, FakeAudio(), client_dir)
+def book(tmp_path):
+    return DeviceBook(tmp_path / "data" / "devices.json")
+
+
+@pytest.fixture
+def pairing(book):
+    return Pairing(book)
+
+
+@pytest.fixture
+def token(book):
+    return book.add("Test iPad")
+
+
+@pytest.fixture
+def app(obs, client_dir, book, pairing):
+    return create_app(Config(), obs, FakeAudio(), client_dir, book, pairing)
 
 
 @pytest.fixture

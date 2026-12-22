@@ -31,30 +31,310 @@ body {
   touch-action: manipulation;
 }
 
+#root {
+  height: 100%;
+}
+
 button {
   font: inherit;
   color: inherit;
   touch-action: manipulation;
 }
 
-.test-page {
-  height: 100vh;
+button:focus-visible,
+input:focus-visible {
+  outline: 3px solid var(--text);
+  outline-offset: 2px;
+}
+
+/* --- deck layout --- */
+
+.deck {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: calc(env(safe-area-inset-top) + 14px) calc(env(safe-area-inset-right) + 20px)
+    calc(env(safe-area-inset-bottom) + 18px) calc(env(safe-area-inset-left) + 20px);
+}
+
+.status {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  min-height: 44px;
+}
+
+.status h1 {
+  flex: 1;
+  min-width: 0;
+  font-size: 22px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+/* Good is a filled dot, bad is a red square: shape as well as color. */
+.link::before {
+  content: "";
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--gold);
+}
+
+.link.bad {
+  color: var(--text);
+}
+
+.link.bad::before {
+  border-radius: 0;
+  background: var(--red);
+}
+
+.stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.scenes {
+  height: 100%;
+  display: grid;
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+  grid-auto-rows: minmax(112px, 1fr);
+  gap: 14px;
+  overflow-y: auto;
+  touch-action: pan-y;
+}
+
+/* Scene buttons are boardroom nameplates; the one on screen is solid brass. */
+.scene {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 34px 16px;
+  border: 2px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  overflow: hidden;
+}
+
+.scene .name {
+  font-family: Copperplate, "Copperplate Gothic Bold", "Avenir Next", "Segoe UI", sans-serif;
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.15;
+  padding-bottom: 0.12em; /* room for letters like y, which would be cut off */
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+
+.scenes.few .name {
+  font-size: 42px;
+}
+
+.scene .note {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 10px;
+  font-size: 19px;
+  font-weight: 700;
+}
+
+.scene.live {
+  background: var(--gold);
+  border-color: var(--gold);
+  color: var(--ink);
+}
+
+.scene:active,
+.scene.pending,
+.chip:active,
+.chip.pending {
+  border-color: var(--text);
+  background: #3a342b;
+  color: var(--text);
+}
+
+.scene.failed,
+.chip.failed {
+  border-color: var(--red);
+  border-style: dashed;
+}
+
+.dim {
+  opacity: 0.35;
+}
+
+.trouble {
+  position: absolute;
+  inset: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 24px;
+  gap: 10px;
+  padding: 24px;
+  text-align: center;
+  background: rgba(11, 10, 9, 0.9);
 }
 
-.test-page button {
-  min-width: 260px;
-  min-height: 120px;
-  border: 2px solid var(--gold);
-  border-radius: 10px;
+.trouble h2 {
+  font-size: 34px;
+}
+
+.trouble p {
+  max-width: 34em;
+  font-size: 19px;
+}
+
+.dock {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 40px;
+}
+
+.choice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.choice > span {
+  color: var(--muted);
+  margin-right: 4px;
+}
+
+.chip {
+  min-width: 72px;
+  min-height: 52px;
+  padding: 0 16px;
+  border: 2px solid var(--line);
+  border-radius: 8px;
   background: var(--panel);
 }
 
-.test-page button:active {
+.chip.chosen {
+  border-color: var(--gold);
+  color: var(--gold);
+  font-weight: 700;
+}
+
+.notice {
+  color: var(--text);
+  background: #4a1416;
+  border: 2px solid var(--red);
+  border-radius: 8px;
+  padding: 8px 14px;
+  font-weight: 600;
+}
+
+/* --- pairing --- */
+
+.pairing {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  padding: calc(env(safe-area-inset-top) + 6vh) 24px 24px;
+  text-align: center;
+}
+
+.pairing p {
+  max-width: 30em;
+}
+
+.pairing label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--muted);
+}
+
+.pairing input {
+  width: 300px;
+  min-height: 60px;
+  border: 2px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  font-size: 20px;
+  text-align: center;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.pairing .code {
+  font-size: 34px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.pairing button {
+  width: 300px;
+  min-height: 60px;
+  border: 0;
+  border-radius: 8px;
   background: var(--gold);
   color: var(--ink);
+  font-weight: 700;
+}
+
+.pairing button:active,
+.pairing button:disabled {
+  opacity: 0.6;
+}
+
+@media (max-width: 700px), (max-height: 480px) {
+  .deck {
+    gap: 10px;
+    padding-left: calc(env(safe-area-inset-left) + 10px);
+    padding-right: calc(env(safe-area-inset-right) + 10px);
+  }
+  .status {
+    gap: 12px;
+  }
+  .status h1 {
+    font-size: 17px;
+  }
+  .link {
+    font-size: 14px;
+  }
+  .scenes {
+    grid-auto-rows: minmax(92px, 1fr);
+    gap: 8px;
+  }
+  .scene {
+    padding: 28px 8px;
+  }
+  .scene .name,
+  .scenes.few .name {
+    font-size: 21px;
+  }
+  .trouble h2 {
+    font-size: 24px;
+  }
+  .chip {
+    min-width: 56px;
+    min-height: 44px;
+    padding: 0 12px;
+  }
 }

@@ -1,5 +1,44 @@
 # Streamer Deck
 
-Turns an iPad into a control deck for OBS and Windows audio, over home Wi-Fi.
+Turns an iPad into a control deck for OBS over home Wi-Fi. Windows audio, stream controls and
+macros come in later phases; see `STREAMER_DECK_KICKOFF.md`.
 
-Start it on the streaming PC with `.\start.cmd`, then open the address it prints on the iPad.
+## First-time setup on the PC
+
+1. **Network:** Settings > Network & internet > Ethernet > **Private network** (home network only).
+2. **OBS:** Tools > WebSocket Server Settings > tick **Enable WebSocket server**, keep
+   **Enable Authentication** ticked and the port at 4455, click **Apply**.
+   Then **Show Connect Info** and copy the password.
+3. **Password:** copy `.env.example` to `.env` and paste the password between the quotes.
+4. **Firewall:** in PowerShell opened with *Run as administrator*:
+
+   ```powershell
+   New-NetFirewallRule -DisplayName "Streamer Deck" -Direction Inbound -Action Allow -Protocol TCP -LocalPort 8765 -Profile Private -RemoteAddress LocalSubnet
+   ```
+
+   To remove it: `Remove-NetFirewallRule -DisplayName "Streamer Deck"`
+
+## Every time
+
+Run `.\start.cmd` and leave the window open. It prints the address, a QR code and a pairing code.
+
+## On the iPad
+
+1. Open the address in Safari, then Share > **Add to Home Screen**.
+2. Open it from the Home Screen icon and pair **there**. The icon and Safari keep separate pairings.
+3. Settings > Display & Brightness > Auto-Lock > **Never**, and keep it plugged in.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `.\start.cmd` | Start the deck |
+| `.\start.cmd --fake` | Start with a pretend OBS |
+| `.\start.cmd devices` | List paired devices |
+| `.\start.cmd revoke <id>` | Remove a device |
+
+## Keeping the same address
+
+If the PC's address changes, the Home Screen icon stops working. In your router's settings, find
+"DHCP reservation" (also called "address reservation" or "static lease") and reserve the current
+address for this PC.
