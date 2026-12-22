@@ -52,6 +52,7 @@ class DeviceConnection:
         self._actions = actions
         self._book = book
         self._token: Any = None
+        self._name: str | None = None
         self._clock = TapClock()
         self._running: set[asyncio.Task] = set()
         self._lanes: dict[tuple, asyncio.Task] = {}  # the newest action of each kind
@@ -67,7 +68,12 @@ class DeviceConnection:
             self._token = hello.get("token")
             self._check_paired()
             self._clock.lateness_ms(hello["t"])
-            await self._serve()
+            self._name = self._book.name_of(self._token)
+            log.info("%s connected.", self._name)
+            try:
+                await self._serve()
+            finally:
+                log.info("%s disconnected.", self._name)
         except (WebSocketDisconnect, TimeoutError):
             await self._close(1000)
         except NotPaired:
@@ -145,6 +151,9 @@ class DeviceConnection:
         except Exception:
             log.exception("Action failed unexpectedly")
             result |= {"ok": False, "error": "internal"}
+        # Slider moves would fill the log. The name comes from the device, so it is cut short and quoted.
+        if not result["ok"] or message.get("action") != "volume.set":
+            log.debug("%s: %.40r %s", self._name, message.get("action"), result.get("error", "ok"))
         self._enqueue(result)
 
     async def _write(self) -> None:

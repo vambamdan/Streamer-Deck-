@@ -34,5 +34,18 @@ if (-not $built -or $built.LastWriteTime -lt $newest) {
 }
 
 Push-Location (Join-Path $root 'server')
-try { & $python -m deck @args } finally { Pop-Location }
+try {
+    $quickCrashes = 0
+    while ($true) {
+        $began = Get-Date
+        & $python -m deck @args
+        # 0: stopped on purpose. 2: cannot start (the reason is shown above).
+        if ($LASTEXITCODE -in 0, 2) { break }
+        if (((Get-Date) - $began).TotalSeconds -lt 10) { $quickCrashes++ } else { $quickCrashes = 0 }
+        if ($quickCrashes -ge 3) { Write-Host 'The deck keeps crashing. See data\logs\deck.log.'; break }
+        # The deck reports this itself: writing here would wait while text is selected in the window.
+        $env:DECK_RESTARTED = '1'
+        Start-Sleep -Milliseconds 500
+    }
+} finally { Pop-Location; $env:DECK_RESTARTED = $null }
 exit $LASTEXITCODE

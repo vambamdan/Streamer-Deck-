@@ -1,8 +1,11 @@
 """Follows OBS's stream, recording and replay buffer from its events and regular status checks."""
 
+import logging
 import time
 from collections import deque
 from typing import Any
+
+log = logging.getLogger(__name__)
 
 EVENT_STATES = {
     "OBS_WEBSOCKET_OUTPUT_STARTING": "starting",
@@ -23,7 +26,8 @@ START_LIMIT = 30  # seconds; OBS may never say that a start failed
 class Output:
     """The stream or the recording."""
 
-    def __init__(self) -> None:
+    def __init__(self, name: str) -> None:
+        self._name = name
         self.view: dict[str, Any] | None = None
         self._start_began = 0.0
 
@@ -37,6 +41,9 @@ class Output:
         else:
             problem = None
         starting = state == "starting" or (state != "off" and old["state"] == "off")
+        if self.view is None or state != old["state"]:
+            log.log(logging.WARNING if problem else logging.INFO, "%s: %s%s", self._name, state,
+                    f" ({problem})" if problem else "")
         if state == "starting" and old["state"] != "starting":
             self._start_began = time.monotonic()
         self.view = old | {"state": state, "problem": problem, "ms": 0 if starting or state == "off" else old["ms"]}
@@ -57,8 +64,8 @@ class Output:
 
 class Outputs:
     def __init__(self) -> None:
-        self.stream = Output()
-        self.record = Output()
+        self.stream = Output("Stream")
+        self.record = Output("Recording")
         self.replay: dict[str, Any] | None = None
         self.news = 0  # events so far, to spot answers that are older than an event
         self._frames: deque[tuple[int, int]] = deque(maxlen=DROP_WINDOW)

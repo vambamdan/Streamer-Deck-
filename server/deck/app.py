@@ -1,5 +1,6 @@
 """Builds the web app from its parts."""
 
+import hashlib
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Annotated, Literal
@@ -125,7 +126,7 @@ def create_app(
     fake: bool = False,
 ) -> FastAPI:
     store = StateStore({
-        "deck": {"fake": fake, "durations_ms": config.transitions.durations_ms},
+        "deck": {"fake": fake, "build": hashlib.sha256((client_dir / "index.html").read_bytes()).hexdigest()[:12], "durations_ms": config.transitions.durations_ms},
         "obs": INITIAL_OBS_STATE,
         "channels": {channel.id: None for channel in config.channels},
         "audio": {"apps": [], "inputs": []},

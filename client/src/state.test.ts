@@ -5,7 +5,7 @@ import { applyPatch, type Synced } from "./state.ts";
 const start: Synced = {
   rev: 4,
   state: {
-    deck: { fake: true, durations_ms: [300] },
+    deck: { fake: true, build: "a", durations_ms: [300] },
     obs: { status: "connected", scenes: ["A", "B"], scene: "A", transitions: [], transition: null, duration_ms: null, stream: null, record: null, replay: null },
     channels: {},
     audio: { apps: [], inputs: [] },

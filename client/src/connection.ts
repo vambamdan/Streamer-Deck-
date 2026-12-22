@@ -4,8 +4,10 @@ import { applyPatch, type Synced } from "./state.ts";
 
 const PING_EVERY_MS = 2000;
 const DEAD_AFTER_MS = 5000;
-const RETRY_AFTER_MS = 1000;
-const CONNECT_TIMEOUT_MS = 2500;
+const RETRY_AFTER_MS = 500;
+/** Short, because an attempt that began while the Wi-Fi was down holds up the next one. */
+const CONNECT_TIMEOUT_MS = 1500;
+const CHECK_EVERY_MS = 500;
 const RESULT_TIMEOUT_MS = 4000;
 const PAIR_TIMEOUT_MS = 5000;
 const CLOSE_NOT_PAIRED = 4401;
@@ -30,11 +32,12 @@ export class Connection {
   private nextId = 1;
   private lastHeard = 0;
   private openedAt = 0;
+  private lastPing = 0;
   private retryTimer: number | undefined;
 
   start() {
     this.open();
-    window.setInterval(() => this.tick(), PING_EVERY_MS / 2);
+    window.setInterval(() => this.tick(), CHECK_EVERY_MS);
     // iPadOS freezes hidden pages, so never trust a socket from before the page was hidden.
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "visible") this.open();
@@ -141,15 +144,22 @@ export class Connection {
     const now = performance.now();
     const dead = this.snapshot.online ? now - this.lastHeard > DEAD_AFTER_MS : now - this.openedAt > CONNECT_TIMEOUT_MS;
     if (dead) this.open();
-    else if (this.snapshot.online) this.send({ type: "ping" });
+    else if (this.snapshot.online && now - this.lastPing >= PING_EVERY_MS) {
+      this.lastPing = now;
+      this.send({ type: "ping" });
+    }
   }
 
   private receive(message: any) {
     this.lastHeard = performance.now();
     switch (message.type) {
-      case "state":
+      case "state": {
+        // The deck was updated while this page was open, so load the new version.
+        const build = this.snapshot.synced?.state.deck.build;
+        if (build !== undefined && build !== message.state.deck.build) return location.reload();
         this.update({ online: true, synced: { rev: message.rev, state: message.state } });
         break;
+      }
       case "patch": {
         if (!this.snapshot.synced) return;
         const synced = applyPatch(this.snapshot.synced, message.rev, message.changes);

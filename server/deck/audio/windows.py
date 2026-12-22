@@ -21,6 +21,7 @@ from .base import AudioSnapshot, Level, OnAudio
 log = logging.getLogger(__name__)
 
 SCAN_SECONDS = 1.0
+RESTART_SECONDS = 2.0
 TIMEOUT_SECONDS = 3.0
 DEVICE_ACTIVE = 1
 SESSION_EXPIRED = 2
@@ -68,12 +69,17 @@ class WindowsAudio:
     # --- everything below runs on the audio thread --------------------------
 
     def _run(self) -> None:
+        while not self._work():
+            time.sleep(RESTART_SECONDS)
+
+    def _work(self) -> bool:
+        """Returns True when asked to stop, and False when it broke down and should start over."""
+        self._last: AudioSnapshot | None = None
         comtypes.CoInitializeEx(comtypes.COINIT_MULTITHREADED)
         try:
             self._devices = AudioUtilities.GetDeviceEnumerator()
             self._names: dict[int, str] = {}
             self._sessions: dict[str, list] = {}
-            self._last: AudioSnapshot | None = None
             self._scan()
             next_scan = time.monotonic() + SCAN_SECONDS
             while True:
@@ -84,11 +90,12 @@ class WindowsAudio:
                     next_scan = time.monotonic() + SCAN_SECONDS
                     continue
                 if item is None:
-                    return
+                    return True
                 self._run_job(*item)
         except Exception:
-            log.exception("Windows volume control stopped working. Restart the deck.")
+            log.exception("Windows volume control stopped working. Starting it again.")
             self._report(AudioSnapshot())
+            return False
         finally:
             self._sessions = {}
             self._devices = None

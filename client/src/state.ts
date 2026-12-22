@@ -25,7 +25,7 @@ export interface Output {
 }
 
 export interface DeckState {
-  deck: { fake: boolean; durations_ms: number[] };
+  deck: { fake: boolean; build: string; durations_ms: number[] };
   obs: {
     status: "offline" | "connected" | "auth_failed";
     scenes: string[];

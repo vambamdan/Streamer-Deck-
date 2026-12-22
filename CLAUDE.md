@@ -10,9 +10,9 @@ Full reference: `STREAMER_DECK_KICKOFF.md`. Read the relevant section before sta
 **Phases 1 (scenes, pairing) and 2 (volume): done. The user tested them on the real iPad and real OBS on 2026-12-22 and reported that it worked perfectly.**
 The user gave no per-feature results. OBS crashes and reconnects are confirmed only with the stand-in (`server/tests/obs_server.py`).
 Kickoff pitfall 4, answered by the user's recording on 2026-12-22: lowering an app's Windows volume also lowers it in OBS (captured through Desktop Audio). Application Audio Capture is not tested.
-**Phase 3 (show controls): built.** On 2026-12-22 the user started a real recording (47 s) from the iPad; scenes and volume worked during it.
-Not yet confirmed on real hardware: stopping a recording by holding, the replay buffer (off in OBS), and the stream button.
-Next: phase 4 (hardening).
+**Phase 3 (show controls): done.** On 2026-12-22 the user started and stopped a real recording from the iPad; scenes and volume worked during it.
+Not yet confirmed on real hardware: the replay buffer (off in OBS) and the stream button.
+**Phase 4 (hardening): built.** Still to do: the 4-hour endurance test (pretend OBS, real Windows sound scanning), then the user's own 4-hour stream.
 V1 = phases 0-4. Finish, demonstrate and commit each phase before starting the next.
 
 ## Architecture
@@ -26,6 +26,9 @@ iPad (Safari) <-> HTTP + WebSocket <-> Python server on the PC <-> OBS (`localho
 - `obs/outputs.py` follows the stream, recording and replay buffer from OBS events plus a status check every second. When OBS is gone they are `null`, never an old "live".
 - The mic button on every page controls the channel with id `mic`.
 - Starting or stopping the stream and stopping a recording need a one-second hold. A press must begin on the button it triggers.
+- `logs.py` writes `data/logs/deck.log` (fake mode: `deck-fake.log`; 6 files of 1 MB at most) from its own thread. Never log the password, tokens, pairing codes or what an action contained.
+- `start.ps1` restarts the server after a crash. Exit code 0 means stopped, 2 means it cannot start.
+- The iPad page reloads itself when the deck was updated (`deck.build` changed) or when its screen breaks.
 - Never show an old mute state: when OBS is loading or gone, a channel shows no state at all.
 - Windows audio (COM) runs on one dedicated worker thread, never on the async loop.
 

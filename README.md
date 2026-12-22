@@ -51,6 +51,12 @@ Run `.\start.cmd` and leave the window open. It prints the address, a QR code an
   start it, then tap to save the last moments.
 - A dashed red button means trouble: the stream is reconnecting, didn't start or stopped by itself.
 
+## If something goes wrong
+
+- If the deck crashes, it starts again by itself within a few seconds. OBS and the stream carry on.
+- `data\logs\deck.log` shows what happened and when. It never contains passwords or pairing codes.
+- To stop the deck, press Ctrl+C in its window. If Windows asks "Terminate batch job", type `Y`.
+
 ## Keeping the same address
 
 If the PC's address changes, the Home Screen icon stops working. In your router's settings, find

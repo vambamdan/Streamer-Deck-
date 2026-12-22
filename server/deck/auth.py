@@ -52,12 +52,16 @@ class DeviceBook:
         self._save()
         return True
 
-    def is_known(self, token: object) -> bool:
+    def name_of(self, token: object) -> str | None:
+        """The paired device this token belongs to, or None."""
         if not isinstance(token, str):
-            return False
+            return None
         self._reload()
         wanted = self._hash(token)
-        return any(secrets.compare_digest(d["token_hash"], wanted) for d in self._devices.values())
+        return next((d["name"] for d in self._devices.values() if secrets.compare_digest(d["token_hash"], wanted)), None)
+
+    def is_known(self, token: object) -> bool:
+        return self.name_of(token) is not None
 
     @staticmethod
     def _hash(token: str) -> str:
