@@ -18,7 +18,12 @@ export interface Taps {
 }
 
 const clamp = (level: number) => Math.min(1, Math.max(0, level));
-const appName = (program: string) => program.replace(/\.exe$/i, "");
+const appName = (program: string) => program.replace(/\.exe$/i, "").replace(/^[a-z]/, (letter) => letter.toUpperCase());
+
+/** Marks beside the fader. An OBS fader is a cube curve, so its dB marks are not evenly spaced. */
+const dbMark = (db: number) => ({ at: 10 ** (db / 60), label: String(Math.abs(db)) });
+const OBS_MARKS = [0, -10, -20, -40].map(dbMark);
+const WINDOWS_MARKS = [100, 75, 50, 25].map((percent) => ({ at: percent / 100, label: String(percent) }));
 
 export function Mixer({ connection, state, online, taps }: {
   connection: Connection;
@@ -83,8 +88,7 @@ function Strip({ id, channel, connection, online, obsConnected, taps, onPick }: 
   const toggleMute = () => tap(`mute:${id}`, "volume.mute", { channel: id, muted: !muted });
 
   let value: string;
-  if (channel.status === "unset") value = "Nothing chosen";
-  else if (channel.kind === "obs" && !obsConnected) value = "OBS not connected";
+  if (channel.kind === "obs" && !obsConnected) value = "OBS not connected";
   else if (channel.status === "missing") value = channel.kind === "obs" ? "Not in OBS" : "Not running";
   else if (!active) value = "";
   else if (channel.kind !== "obs") value = `${Math.round(level * 100)}%`;
@@ -94,7 +98,19 @@ function Strip({ id, channel, connection, online, obsConnected, taps, onPick }: 
     value = db === null ? "Silent" : `${(Math.round(db * 10) / 10 + 0).toFixed(1)} dB`;
   }
 
-  const target = channel.target === null ? "Choose…" : channel.kind === "app" ? appName(channel.target) : channel.target;
+  const target = channel.kind === "app" ? appName(channel.target ?? "") : channel.target;
+
+  if (channel.status === "unset") {
+    return (
+      <section className="strip unset" aria-label={channel.name}>
+        <h2>{channel.name}</h2>
+        <button className={`target${mark(`assign:${id}`)}`} disabled={!online} onClick={onPick}>
+          <Plus />
+          <span>Choose a sound</span>
+        </button>
+      </section>
+    );
+  }
 
   return (
     <section className="strip" aria-label={channel.name}>
@@ -121,6 +137,13 @@ function Strip({ id, channel, connection, online, obsConnected, taps, onPick }: 
         aria-valuetext={value}
         {...faderProps}
       >
+        {active && (
+          <div className="marks" aria-hidden="true">
+            {(channel.kind === "obs" ? OBS_MARKS : WINDOWS_MARKS).map(({ at, label }) => (
+              <span key={label} style={{ "--at": at } as CSSProperties}>{label}</span>
+            ))}
+          </div>
+        )}
         <div className="track">
           {active && <div className="fill" />}
           {active && <div className="handle" />}
@@ -232,6 +255,14 @@ function useFader(
   };
 
   return { local, faderProps };
+}
+
+function Plus() {
+  return (
+    <svg viewBox="0 0 24 24" width="40" height="40" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+      <path d="M12 5v14M5 12h14" />
+    </svg>
+  );
 }
 
 function Speaker({ struck }: { struck: boolean }) {

@@ -130,6 +130,20 @@ input:focus-visible {
   overflow: hidden;
 }
 
+/* The engraved line of a nameplate. */
+.scene::before {
+  content: "";
+  position: absolute;
+  inset: 7px;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  opacity: 0.16;
+}
+
+.scene.live::before {
+  opacity: 0.5;
+}
+
 .scene .name {
   font-family: Copperplate, "Copperplate Gothic Bold", "Avenir Next", "Segoe UI", sans-serif;
   font-size: 28px;
@@ -151,8 +165,8 @@ input:focus-visible {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: 10px;
-  font-size: 19px;
+  bottom: 18px;
+  font-size: 21px;
   font-weight: 700;
 }
 
@@ -246,6 +260,18 @@ input:focus-visible {
   min-width: 96px;
 }
 
+/* Lies over the status bar: pushing the buttons down would put another one under the finger. */
+.deck > .notice {
+  position: absolute;
+  z-index: 2;
+  top: calc(env(safe-area-inset-top) + 10px);
+  left: calc(env(safe-area-inset-left) + 20px);
+  right: calc(env(safe-area-inset-right) + 20px);
+  text-align: center;
+  font-size: 19px;
+  pointer-events: none;
+}
+
 .notice {
   color: var(--text);
   background: #4a1416;
@@ -280,6 +306,7 @@ input:focus-visible {
 }
 
 .show svg {
+  position: relative; /* above the hold fill */
   flex-shrink: 0;
 }
 
@@ -298,7 +325,7 @@ input:focus-visible {
 }
 
 .show .note {
-  font-size: 15px;
+  font-size: 17px;
   color: var(--muted);
 }
 
@@ -312,9 +339,47 @@ input:focus-visible {
   color: var(--ink);
 }
 
-.show.mic.muted {
+/* Recording has a gold outline and a steady dot; the live stream is red and its circle flashes. */
+.show.record.running {
+  background: var(--panel);
+  color: var(--text);
+}
+
+.show.record.running .dot {
+  fill: var(--red);
+}
+
+.show.stream.running {
   border-color: var(--red);
-  background: var(--red);
+  background: #3d0e10;
+  color: #fff;
+}
+
+/* Flashes only while OBS confirms the stream is running. It never goes fully dark. */
+.onair {
+  position: relative; /* above the hold fill */
+  flex-shrink: 0;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: #ff3236;
+  animation: onair 1.2s ease-in-out infinite;
+}
+
+@keyframes onair {
+  50% {
+    opacity: 0.2;
+  }
+}
+
+.show.stream.running.failed {
+  border-color: var(--text);
+}
+
+/* Hazard stripes set a muted mic apart from the live stream, which is red too. */
+.show.mic.muted {
+  border-color: #fff;
+  background: repeating-linear-gradient(-45deg, var(--red) 0 16px, #b3262a 16px 32px);
   color: #fff;
 }
 
@@ -367,8 +432,8 @@ input:focus-visible {
   transform-origin: left;
 }
 
-.show.hold.running::before {
-  background: #f3eee4;
+.show.stream.running::before {
+  background: #8c2528;
 }
 
 .show.hold.holding::before {
@@ -418,8 +483,34 @@ input:focus-visible {
 
 .strip .type {
   color: var(--muted);
-  font-size: 14px;
+  font-size: 16px;
   flex-shrink: 0;
+}
+
+.strip.unset {
+  border-style: dashed;
+  background: none;
+}
+
+.strip.unset h2 {
+  color: var(--muted);
+}
+
+.strip.unset .target {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border-color: transparent;
+  background: none;
+  color: var(--gold);
+  font-weight: 700;
+}
+
+.strip.unset .target > span {
+  white-space: normal;
 }
 
 .strip .target {
@@ -462,6 +553,39 @@ input:focus-visible {
   border-radius: 8px;
   background: var(--ink);
   overflow: hidden;
+}
+
+/* Each mark lines up with the grip line of the handle at that level. */
+.marks {
+  position: relative;
+  flex: 0 0 34px;
+  color: var(--muted);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.marks span {
+  position: absolute;
+  right: 0;
+  bottom: calc(2px + var(--at) * (100% - 4px - var(--handle)) + var(--handle) / 2);
+  padding-right: 12px;
+  transform: translateY(50%);
+}
+
+.marks span::after {
+  content: "";
+  position: absolute;
+  right: 2px;
+  top: calc(50% - 1px);
+  width: 7px;
+  height: 2px;
+  background: currentColor;
+}
+
+/* As wide as the marks, so the track stays in the middle. */
+.fader:not(.dim)::after {
+  content: "";
+  flex: 0 0 34px;
 }
 
 .fill,
@@ -675,6 +799,20 @@ input:focus-visible {
   opacity: 0.6;
 }
 
+/* An iPad held upright: all six strips fit, and long button texts get the icon's room. */
+@media (max-width: 1000px) {
+  .show svg.extra,
+  .fader:not(.dim)::after {
+    display: none;
+  }
+  .show .title {
+    font-size: 20px;
+  }
+  .strip {
+    flex-basis: 116px;
+  }
+}
+
 @media (max-width: 700px), (max-height: 480px) {
   .deck {
     gap: 10px;
@@ -701,6 +839,17 @@ input:focus-visible {
   .show svg {
     width: 26px;
     height: 26px;
+  }
+  .onair {
+    width: 18px;
+    height: 18px;
+  }
+  .show svg.extra {
+    display: none;
+  }
+  .marks,
+  .fader:not(.dim)::after {
+    display: none;
   }
   .show .title {
     font-size: 16px;
@@ -782,6 +931,13 @@ input:focus-visible {
   }
   .status {
     min-height: 26px;
+  }
+  .strip .type,
+  .fader:not(.dim) + .value {
+    display: none;
+  }
+  .fader {
+    flex-basis: 40px;
   }
   .mute {
     min-height: 44px;

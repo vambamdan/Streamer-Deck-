@@ -6,6 +6,7 @@ import { ShowBar } from "./ShowBar.tsx";
 import type { DeckState } from "./state.ts";
 
 const FAILURE_SHOWN_MS = 3000;
+const PAGE_KEY = "deck-page";
 
 interface Failure {
   key: string;
@@ -56,7 +57,9 @@ function useWindowSize() {
 
 export function Deck({ connection, snapshot }: { connection: Connection; snapshot: Snapshot }) {
   const { tap, mark, fail, failure } = useTaps(connection);
-  const [page, setPage] = useState<"Scenes" | "Volume">("Scenes");
+  const [page, setPage] = useState<"Scenes" | "Volume">(() => (sessionStorage.getItem(PAGE_KEY) === "Volume" ? "Volume" : "Scenes"));
+  // The deck reloads itself after an update, and should come back where it was.
+  useEffect(() => sessionStorage.setItem(PAGE_KEY, page), [page]);
   useWindowSize();
   const { online, synced, latencyMs } = snapshot;
   const state = synced?.state;

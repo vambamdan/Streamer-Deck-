@@ -11,7 +11,7 @@ export function ShowBar({ state, online, taps }: { state?: DeckState; online: bo
   const usable = online && state?.obs.status === "connected";
   return (
     <section className="showbar" aria-label="Show controls">
-      <Mic channel={state?.channels.mic} online={online} taps={taps} />
+      <Mic channel={state?.channels.mic} live={usable && isLive(state?.obs.stream)} online={online} taps={taps} />
       <Replay replay={(usable && state?.obs.replay) || null} taps={taps} />
       <OutputButton kind="record" output={(usable && state?.obs.record) || null} taps={taps} />
       <OutputButton kind="stream" output={(usable && state?.obs.stream) || null} taps={taps} />
@@ -19,7 +19,9 @@ export function ShowBar({ state, online, taps }: { state?: DeckState; online: bo
   );
 }
 
-function Mic({ channel, online, taps }: { channel?: Channel; online: boolean; taps: Taps }) {
+const isLive = (stream?: Output | null) => stream?.state === "on" || stream?.state === "reconnecting";
+
+function Mic({ channel, live, online, taps }: { channel?: Channel; live: boolean; online: boolean; taps: Taps }) {
   const muted = online && channel?.status === "ready" ? channel.muted : null;
   const toggle = () => taps.tap("mute:mic", "volume.mute", { channel: "mic", muted: !muted });
   return (
@@ -33,7 +35,7 @@ function Mic({ channel, online, taps }: { channel?: Channel; online: boolean; ta
       onClick={(event) => event.detail === 0 && toggle()} // keyboard only
     >
       <MicIcon struck={muted !== false} />
-      <Label title={muted === null ? "Mic" : muted ? "MIC MUTED" : "Mic on"} note={muted === null ? "Not available" : "Tap to change"} />
+      <Label title={muted === null ? "Mic" : muted ? "MIC MUTED" : "Mic on"} note={muted === null ? "Not available" : !muted ? "Tap to mute" : live ? "Viewers can't hear you" : "Tap to unmute"} />
     </button>
   );
 }
@@ -55,6 +57,7 @@ function Replay({ replay, taps }: { replay: DeckState["obs"]["replay"]; taps: Ta
   if (replay?.state === "on") {
     return (
       <button className={`show${taps.mark("replay")}`} onClick={() => taps.tap("replay", "replay.save", {})}>
+        <ReplayIcon />
         <Label title="Save replay" note={saved ? "✓ Saved" : "Ready"} />
       </button>
     );
@@ -62,6 +65,7 @@ function Replay({ replay, taps }: { replay: DeckState["obs"]["replay"]; taps: Ta
   const off = replay?.state === "off";
   return (
     <button className={`show${taps.mark("replay")}`} disabled={!off} onClick={() => taps.tap("replay", "replay.start", {})}>
+      <ReplayIcon />
       <Label title={off ? "Start replay" : "Replay"} note={off ? "Replay is off" : replay ? "Turned off in OBS" : "Not available"} />
     </button>
   );
@@ -75,14 +79,14 @@ const WORDS = {
 function OutputButton({ kind, output, taps }: { kind: "stream" | "record"; output: Output | null; taps: Taps }) {
   const ms = useRunningTime(output);
   const words = WORDS[kind];
-  const className = `show output${taps.mark(kind)}`;
+  const className = `show ${kind}${taps.mark(kind)}`;
   const set = (on: boolean) => taps.tap(kind, `${kind}.set`, { on });
 
   if (output === null) {
-    return <button className={className} disabled><Label title={kind === "stream" ? "Stream" : "Record"} note="Not available" /></button>;
+    return <button className={className} disabled><OutputIcon kind={kind} /><Label title={kind === "stream" ? "Stream" : "Record"} note="Not available" /></button>;
   }
   if (output.state === "starting" || output.state === "stopping") {
-    return <button className={`${className} busy`} disabled><Label title={output.state === "starting" ? "Starting…" : "Stopping…"} note={kind === "stream" ? "Stream" : "Recording"} /></button>;
+    return <button className={`${className} busy`} disabled><OutputIcon kind={kind} /><Label title={output.state === "starting" ? "Starting…" : "Stopping…"} note={kind === "stream" ? "Stream" : "Recording"} /></button>;
   }
   if (output.state === "off") {
     const problem = output.problem && words.problem[output.problem];
@@ -90,10 +94,12 @@ function OutputButton({ kind, output, taps }: { kind: "stream" | "record"; outpu
     // Starting a recording is harmless, so only the stream needs a hold.
     return kind === "record" ? (
       <TapButton key="start" className={style} onTap={() => set(true)}>
+        <OutputIcon kind={kind} />
         <Label title={words.off} note={problem || "Tap to start"} />
       </TapButton>
     ) : (
       <HoldButton key="start" className={style} onHeld={() => set(true)}>
+        <OutputIcon kind={kind} />
         <Label title={words.off} note={problem || "Hold to start"} />
       </HoldButton>
     );
@@ -102,6 +108,7 @@ function OutputButton({ kind, output, taps }: { kind: "stream" | "record"; outpu
   return (
     // The key makes this a new button, so a press that began as "start" can never become "stop".
     <HoldButton key="stop" className={`${className} ${output.state === "on" ? "running" : "problem"}`} onHeld={() => set(false)}>
+      {kind === "stream" && output.state === "on" ? <span className="onair" aria-hidden="true" /> : <OutputIcon kind={kind} />}
       <Label title={<><span className="state">{title}</span> <span className="time">{clockText(ms)}</span></>} note={kind === "stream" ? "Hold to end" : "Hold to stop"} />
     </HoldButton>
   );
@@ -195,6 +202,28 @@ function Label({ title, note }: { title: ReactNode; note: string }) {
       <span className="title">{title}</span>
       <span className="note">{note}</span>
     </span>
+  );
+}
+
+/** A circle to record and broadcast waves for the stream, so the two never look alike. */
+function OutputIcon({ kind }: { kind: "stream" | "record" }) {
+  return (
+    <svg className="extra" viewBox="0 0 24 24" width="28" height="28" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+      {kind === "record" ? (
+        <><circle cx="12" cy="12" r="9" /><circle className="dot" cx="12" cy="12" r="5" fill="currentColor" stroke="none" /></>
+      ) : (
+        <><circle cx="12" cy="12" r="3" fill="currentColor" stroke="none" /><path d="M7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4M4.9 4.9a10 10 0 0 0 0 14.2M19.1 4.9a10 10 0 0 1 0 14.2" /></>
+      )}
+    </svg>
+  );
+}
+
+function ReplayIcon() {
+  return (
+    <svg className="extra" viewBox="0 0 24 24" width="28" height="28" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M4 4v5h5M4.6 9A8.5 8.5 0 1 1 3.5 13" />
+      <path d="M10 9.5v6l5-3z" fill="currentColor" />
+    </svg>
   );
 }
 
