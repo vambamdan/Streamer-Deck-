@@ -2,7 +2,21 @@
 
 ## Soundboard (requested 2026-12-23)
 
-- A page of buttons that play sound files on stream, with its own volume and stop-all. Research on signature bits is running.
+- A page of buttons that play sound files on stream, with its own volume and stop-all.
+- Plan: files go in a `sounds` folder on the PC; the iPad sends a sound's id, never a path. Played through OBS, with a choice to hear it too. Per-sound volume, evened-out loudness, and no accidental double plays.
+- Only sounds the user made or may broadcast.
+
+## Signature bits (researched 2026-12-23, none chosen yet)
+
+Every bit switches itself off and never leaves the mic changed. Original corporate comedy; no Dr Disrespect names or look.
+
+1. "Terminated": hold Fire; zoom on the face, red stamp, slam. Zoom needs the free Move plugin.
+2. "Urgent memo": a prepared headline slides in with a chime.
+3. "Losses this quarter": a stock chart that falls on each death (the kickoff's REGDAWG share price).
+4. "HR incident review": a replay with a case number. Slow motion needs the free Replay Source plugin.
+5. Elevator doors with a floor number between scenes: a stinger transition, mostly artwork.
+6. Intercom or whistleblower voice: a voice effect on the mic; check delay first.
+7. Green-screen rooms (boardroom, executive washroom): needs a physical green screen.
 
 Ideas outside the current phase. Nothing here is promised.
 
