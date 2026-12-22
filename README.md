@@ -40,7 +40,7 @@ Run `.\start.cmd` and leave the window open. It prints the address, a QR code an
 ## Volume strips
 
 - **OBS mix** strips change one source inside OBS. **Windows app** strips change that program in the
-  Windows volume mixer, so they also change what you hear.
+  Windows volume mixer. Tested on this PC: that changes the sound for you **and** for your viewers.
 - Tap the name under a strip's title to choose what it controls. The choice is saved in `config.yaml`.
 
 ## Show controls (on every page)
