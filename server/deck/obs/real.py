@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+from pathlib import Path
 from typing import Any
 
 import simpleobsws
@@ -22,6 +23,8 @@ LOGIN_TIMEOUT = 5
 REQUEST_TIMEOUT = 3
 CHECK_OUTPUTS_EVERY = 1.0
 ALREADY_RUNNING, NOT_RUNNING = 500, 501
+PLAYING_STATES = {f"OBS_MEDIA_STATE_{state}" for state in ("PLAYING", "OPENING", "BUFFERING")}
+MONITOR_OFF, MONITOR_ON = "OBS_MONITORING_TYPE_NONE", "OBS_MONITORING_TYPE_MONITOR_AND_OUTPUT"
 MATCH_BY_PROGRAM = 2  # OBS then finds the program again after a restart, whatever its window title
 
 REFRESH_ON = {
@@ -92,6 +95,24 @@ class RealObs:
             raise ActionError("app_not_running")  # it has no window yet
         await self._command("SetInputSettings", {
             "inputName": name, "inputSettings": {"window": window, "priority": MATCH_BY_PROGRAM}})
+
+    async def set_media_file(self, name: str, path: str | None) -> None:
+        settings = {"local_file": Path(path).as_posix() if path else "", "is_local_file": True, "looping": False}
+        await self._command("SetInputSettings", {"inputName": name, "inputSettings": settings})
+
+    async def restart_media(self, name: str) -> None:
+        await self._command("TriggerMediaInputAction", {
+            "inputName": name, "mediaAction": "OBS_WEBSOCKET_MEDIA_INPUT_ACTION_RESTART"})
+
+    async def is_media_playing(self, name: str) -> bool:
+        return (await self._command("GetMediaInputStatus", {"inputName": name}))["mediaState"] in PLAYING_STATES
+
+    async def set_monitored(self, name: str, on: bool) -> None:
+        await self._command("SetInputAudioMonitorType", {
+            "inputName": name, "monitorType": MONITOR_ON if on else MONITOR_OFF})
+
+    async def is_monitored(self, name: str) -> bool:
+        return (await self._command("GetInputAudioMonitorType", {"inputName": name}))["monitorType"] != MONITOR_OFF
 
     async def set_streaming(self, on: bool) -> None:
         await self._command("StartStream" if on else "StopStream", fine=ALREADY_RUNNING if on else NOT_RUNNING)

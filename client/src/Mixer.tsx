@@ -41,7 +41,7 @@ export function Mixer({ connection, state, online, taps }: {
   return (
     <>
       <div className={`mixer${online ? "" : " dim"}`}>
-        {Object.entries(state.channels).map(([id, channel]) => (
+        {Object.entries(state.channels).filter(([id]) => id !== "sounds").map(([id, channel]) => (
           <Strip
             // A new target starts a fresh strip, so a drag never carries over to it.
             key={`${id}:${channel.kind}:${channel.target}`}
@@ -70,14 +70,15 @@ export function Mixer({ connection, state, online, taps }: {
   );
 }
 
-function Strip({ id, channel, connection, online, obsConnected, taps, onPick }: {
+export function Strip({ id, channel, connection, online, obsConnected, taps, onPick }: {
   id: string;
   channel: Channel;
   connection: Connection;
   online: boolean;
   obsConnected: boolean;
   taps: Taps;
-  onPick: () => void;
+  /** Leave out for a strip whose target can't be changed. */
+  onPick?: () => void;
 }) {
   const { tap, mark, fail } = taps;
   const active = online && channel.status === "ready" && channel.level !== null;
@@ -116,7 +117,7 @@ function Strip({ id, channel, connection, online, obsConnected, taps, onPick }: 
     <section className="strip" aria-label={channel.name}>
       <h2>{channel.name}</h2>
       <span className="type">{channel.playing === undefined ? TYPES[channel.kind] : channel.playing ? `▶ ${appName(channel.playing)}` : "No game yet"}</span>
-      {channel.kind === "master" ? (
+      {!onPick ? null : channel.kind === "master" ? (
         <span className="target plain">Windows</span>
       ) : (
         <button className={`target${mark(`assign:${id}`)}`} disabled={!online} onClick={onPick}>

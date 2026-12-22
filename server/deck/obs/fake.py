@@ -13,8 +13,10 @@ class FakeObs:
         self.scene = "Facecam"
         self.transition = "Fade"
         self.duration_ms = 300
-        self.inputs = {name: {"mul": 1.0, "muted": False} for name in ("Desktop Audio", "Mic/Aux", "Browser", "Game")}
+        self.inputs = {name: {"mul": 1.0, "muted": False} for name in ("Desktop Audio", "Mic/Aux", "Browser", "Game", "Soundboard")}
         self.programs: dict[str, str] = {}  # what each app capture source listens to
+        self.media: str | None = None  # the file that is playing
+        self.monitored = False
         self.started: dict[str, float | None] = {"stream": None, "record": None}
         self.replay = {"state": "off", "saves": 0}
         self.online = True
@@ -69,6 +71,23 @@ class FakeObs:
     async def set_input_program(self, name: str, program: str) -> None:
         self._require(name in self.inputs)
         self.programs[name] = program
+
+    async def set_media_file(self, name: str, path: str | None) -> None:
+        self._require(name in self.inputs)
+        self.media = path
+
+    async def restart_media(self, name: str) -> None:
+        self._require(self.media is not None)
+
+    async def is_media_playing(self, name: str) -> bool:
+        return self.media is not None
+
+    async def set_monitored(self, name: str, on: bool) -> None:
+        self._require(name in self.inputs)
+        self.monitored = on
+
+    async def is_monitored(self, name: str) -> bool:
+        return self.monitored
 
     async def set_streaming(self, on: bool) -> None:
         self._run("stream", on)

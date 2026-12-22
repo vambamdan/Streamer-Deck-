@@ -20,6 +20,7 @@ from .game import GameSound
 from .mixer import Mixer, Save
 from .network import LocalOnly
 from .obs.base import INITIAL_OBS_STATE, ObsAdapter
+from .sounds import Soundboard
 from .state import StateStore
 
 CSP = "default-src 'self'; connect-src 'self' ws:; frame-ancestors 'none'"
@@ -62,6 +63,10 @@ class AssignArgs(Args):
     channel: ChannelId
     kind: Literal["obs", "app"] | None
     target: Annotated[str, Field(min_length=1, max_length=300)] | None
+
+
+class SoundArgs(Args):
+    id: Annotated[str, Field(pattern=r"^[0-9a-f]{12}$")]
 
 
 class PairRequest(BaseModel):
@@ -117,6 +122,21 @@ def register_mixer_actions(actions: ActionRegistry, mixer: Mixer) -> None:
     actions.register("channel.assign", AssignArgs, assign)
 
 
+def register_sound_actions(actions: ActionRegistry, sounds: Soundboard) -> None:
+    async def play(args: SoundArgs) -> None:
+        await sounds.play(args.id)
+
+    async def stop(args: NoArgs) -> None:
+        await sounds.stop()
+
+    async def set_heard(args: SwitchArgs) -> None:
+        await sounds.set_heard(args.on)
+
+    actions.register("sound.play", SoundArgs, play)
+    actions.register("sound.stop", NoArgs, stop)
+    actions.register("sound.heard", SwitchArgs, set_heard)
+
+
 def create_app(
     config: Config,
     obs: ObsAdapter,
@@ -126,12 +146,14 @@ def create_app(
     pairing: Pairing,
     save_channel: Save = lambda id, kind, target: None,
     fake: bool = False,
+    sounds_dir: Path = Path("sounds"),
 ) -> FastAPI:
     store = StateStore({
         "deck": {"fake": fake, "build": hashlib.sha256((client_dir / "index.html").read_bytes()).hexdigest()[:12], "durations_ms": config.transitions.durations_ms},
         "obs": INITIAL_OBS_STATE,
         "channels": {channel.id: None for channel in config.channels},
         "audio": {"apps": [], "inputs": []},
+        "sounds": {"available": False, "list": [], "playing": None, "heard": None},
     })
     mixer = Mixer(config.channels, obs, audio, store.patch, save_channel)
     game = None
@@ -141,6 +163,11 @@ def create_app(
     actions = ActionRegistry()
     register_obs_actions(actions, obs)
     register_mixer_actions(actions, mixer)
+    sounds = None
+    if config.sounds.source:
+        sounds = Soundboard(sounds_dir, config.sounds.source, obs, store.patch)
+        store.patch(sounds.view())
+        register_sound_actions(actions, sounds)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -153,13 +180,15 @@ def create_app(
             mixer.on_obs(changes)
             if game:
                 game.on_obs(changes)
+            if sounds:
+                sounds.on_obs(changes)
 
-        following = asyncio.create_task(game.run()) if game else None
+        helpers = [asyncio.create_task(part.run()) for part in (game, sounds) if part]
         await audio.start(on_audio)
         await obs.start(on_obs)
         yield
-        if following:
-            following.cancel()
+        for helper in helpers:
+            helper.cancel()
         await obs.stop()
         await audio.stop()
 

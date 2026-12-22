@@ -15,6 +15,10 @@ game:
   source: Game
   programs: []        # games from outside Steam, such as [Overwatch.exe]
 
+# The OBS media source that plays the files in the sounds folder.
+sounds:
+  source: Soundboard
+
 # The volume strips, left to right. You can also change what each one controls on the iPad.
 # kind: obs    = one source's level in the OBS mix (target: its name in OBS)
 #       app    = one program's volume in Windows (target: its file name, such as Discord.exe)
@@ -26,4 +30,5 @@ channels:
 - {id: teamspeak, name: TeamSpeak, kind: obs, target: TeamSpeak}
 - {id: discord, name: Discord, kind: app, target: Discord.exe}
 - {id: alerts, name: Alerts, kind: obs, target: null}
+- {id: sounds, name: Sounds, kind: obs, target: Soundboard}   # shown on the Sounds page
 - {id: master, name: Master, kind: master, target: null}

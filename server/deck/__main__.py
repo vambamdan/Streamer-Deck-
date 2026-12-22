@@ -98,7 +98,7 @@ def run(config: Config, listener: socket.socket, host: str, fake: bool) -> None:
     pairing = Pairing(BOOK, print_code)
     # Choices made in fake mode point at pretend apps, so they are not saved.
     save = (lambda id, kind, target: None) if fake else functools.partial(save_channel, config_path)
-    app = create_app(config, obs, audio, ROOT / "client" / "dist", BOOK, pairing, save, fake)
+    app = create_app(config, obs, audio, ROOT / "client" / "dist", BOOK, pairing, save, fake, ROOT / "sounds")
     server = uvicorn.Server(uvicorn.Config(
         app, log_config=None, log_level="warning", access_log=False, ws="websockets-sansio",
         ws_max_size=64 * 1024, timeout_graceful_shutdown=2,

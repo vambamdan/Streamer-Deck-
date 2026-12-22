@@ -62,3 +62,9 @@ Double-click **Streamer Deck** on the desktop (or run `.\start.cmd`) and leave t
 If the PC's address changes, the Home Screen icon stops working. In your router's settings, find
 "DHCP reservation" (also called "address reservation" or "static lease") and reserve the current
 address for this PC.
+
+## Soundboard
+
+Put sound files (mp3, wav, ogg, flac or m4a) in the `sounds` folder. They appear on the iPad's Sounds page within a few seconds.
+The file name is the button's name. A number in front, such as `03 Sad quarter.wav`, only sets the order.
+Use sounds you made or may broadcast. The nine that come with the deck were made for it.

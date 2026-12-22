@@ -11,6 +11,8 @@ const MESSAGES: Record<string, string> = {
   busy: "Too many taps at once. Try again.",
   app_not_running: "That app isn't running.",
   channel_unavailable: "That channel has nothing to control right now.",
+  sound_missing: "That sound file is no longer on the PC.",
+  sounds_unavailable: "OBS has no Soundboard source in this scene collection.",
   not_saved: "The choice couldn't be saved in config.yaml.",
   wrong_code: "That code is wrong. Check the newest code on the PC.",
   locked: "Too many wrong codes. Wait 30 seconds, then use the new code on the PC.",

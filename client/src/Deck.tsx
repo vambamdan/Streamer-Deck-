@@ -3,10 +3,13 @@ import type { Connection, Snapshot } from "./connection.ts";
 import { explain } from "./errors.ts";
 import { Mixer } from "./Mixer.tsx";
 import { ShowBar } from "./ShowBar.tsx";
+import { SoundControls, Sounds } from "./Sounds.tsx";
 import type { DeckState } from "./state.ts";
 
 const FAILURE_SHOWN_MS = 3000;
 const PAGE_KEY = "deck-page";
+const PAGES = ["Scenes", "Volume", "Sounds"] as const;
+type Page = (typeof PAGES)[number];
 
 interface Failure {
   key: string;
@@ -57,7 +60,7 @@ function useWindowSize() {
 
 export function Deck({ connection, snapshot }: { connection: Connection; snapshot: Snapshot }) {
   const { tap, mark, fail, failure } = useTaps(connection);
-  const [page, setPage] = useState<"Scenes" | "Volume">(() => (sessionStorage.getItem(PAGE_KEY) === "Volume" ? "Volume" : "Scenes"));
+  const [page, setPage] = useState<Page>(() => PAGES.find((name) => name === sessionStorage.getItem(PAGE_KEY)) ?? "Scenes");
   // The deck reloads itself after an update, and should come back where it was.
   useEffect(() => sessionStorage.setItem(PAGE_KEY, page), [page]);
   useWindowSize();
@@ -110,8 +113,9 @@ export function Deck({ connection, snapshot }: { connection: Connection; snapsho
           {!usable && <Trouble online={online} status={obs?.status} />}
         </section>
       ) : (
-        <section className="stage" aria-label="Volume">
-          {state && <Mixer connection={connection} state={state} online={online} taps={{ tap, mark, fail }} />}
+        <section className="stage" aria-label={page}>
+          {state && page === "Volume" && <Mixer connection={connection} state={state} online={online} taps={{ tap, mark, fail }} />}
+          {state && page === "Sounds" && <Sounds connection={connection} state={state} online={online} taps={{ tap, mark, fail }} />}
           {!online && <Trouble online={online} />}
         </section>
       )}
@@ -120,12 +124,13 @@ export function Deck({ connection, snapshot }: { connection: Connection; snapsho
 
       <footer className="dock">
         <div className="choice" role="group" aria-label="Page">
-          {(["Scenes", "Volume"] as const).map((name) => (
+          {PAGES.map((name) => (
             <button key={name} className={`chip tab${page === name ? " chosen" : ""}`} aria-pressed={page === name} onClick={() => setPage(name)}>
               {name}
             </button>
           ))}
         </div>
+        {page === "Sounds" && state && <SoundControls state={state} online={online} taps={{ tap, mark, fail }} />}
         {page === "Scenes" && obs && obs.transitions.length > 0 && (
           <div className={`transitions${usable ? "" : " dim"}`}>
             <div className="choice" role="group" aria-label="Transition">

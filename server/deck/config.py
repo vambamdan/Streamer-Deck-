@@ -53,11 +53,16 @@ class GameConfig(Section):
     programs: list[Annotated[str, Field(min_length=1, max_length=260)]] = []
 
 
+class SoundsConfig(Section):
+    source: Annotated[str, Field(min_length=1, max_length=300)] | None = None
+
+
 class Config(Section):
     server: ServerConfig = ServerConfig()
     obs: ObsConfig = ObsConfig()
     transitions: TransitionConfig = TransitionConfig()
     game: GameConfig = GameConfig()
+    sounds: SoundsConfig = SoundsConfig()
     channels: Annotated[list[ChannelConfig], Field(max_length=8)] = []
 
     @model_validator(mode="after")

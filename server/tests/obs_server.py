@@ -24,6 +24,8 @@ class ObsServer:
         self.inputs = {"Mic/Aux": [1.0, False], "Desktop Audio": [0.5, True]}
         self.windows = []  # what app capture sources can listen to
         self.settings = {}
+        self.media = "NONE"
+        self.monitor = "OBS_MONITORING_TYPE_NONE"
         self.silent_inputs = ["Display Capture"]  # inputs without sound
         self.stream = {"outputActive": False, "outputReconnecting": False, "outputDuration": 0,
                        "outputSkippedFrames": 0, "outputTotalFrames": 0}
@@ -145,6 +147,14 @@ class ObsServer:
                 if not self.replay:
                     return 501, None
                 await self.event("ReplayBufferSaved", savedReplayPath="C:/private/replay.mkv")
+            case "GetMediaInputStatus":
+                return 100, {"mediaState": f"OBS_MEDIA_STATE_{self.media}"}
+            case "TriggerMediaInputAction":
+                self.media = "PLAYING"
+            case "GetInputAudioMonitorType":
+                return 100, {"monitorType": self.monitor}
+            case "SetInputAudioMonitorType":
+                self.monitor = data["monitorType"]
             case "GetInputSettings":
                 return 100, {"inputSettings": dict(self.settings.get(data["inputName"], {}))}
             case "GetInputPropertiesListPropertyItems":

@@ -1,12 +1,14 @@
 # Backlog
 
-## Soundboard (requested 2026-12-23)
+## Soundboard (built 2026-12-23)
+
+Still open: volume per sound, sounds that overlap, changing tiles on the iPad.
 
 - A page of buttons that play sound files on stream, with its own volume and stop-all.
 - Plan: files go in a `sounds` folder on the PC; the iPad sends a sound's id, never a path. Played through OBS, with a choice to hear it too. Per-sound volume, evened-out loudness, and no accidental double plays.
 - Only sounds the user made or may broadcast.
 
-## Signature bits (researched 2026-12-23, none chosen yet)
+## Signature bits (researched 2026-12-23; the user chose 1 and 3)
 
 Every bit switches itself off and never leaves the mic changed. Original corporate comedy; no Dr Disrespect names or look.
 

@@ -44,6 +44,14 @@ export interface DeckState {
   channels: Record<string, Channel>;
   /** What a channel can be pointed at. */
   audio: { apps: string[]; inputs: string[] };
+  sounds: {
+    /** False when OBS is closed or has no soundboard source. */
+    available: boolean;
+    list: { id: string; name: string }[];
+    playing: string | null;
+    /** Whether the user hears the sounds too, or null when unknown. */
+    heard: boolean | null;
+  };
 }
 
 export interface Synced {
