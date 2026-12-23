@@ -11,7 +11,8 @@ Full reference: `STREAMER_DECK_KICKOFF.md`. Read the relevant section before sta
 The user gave no per-feature results. OBS crashes and reconnects are confirmed only with the stand-in (`server/tests/obs_server.py`).
 Kickoff pitfall 4, answered by the user's recording on 2026-12-22: lowering an app's Windows volume also lowers it in OBS (captured through Desktop Audio). Measured on 2026-12-23: Application Audio Capture also follows the app's Windows volume and mute.
 **Phase 3 (show controls): done.** On 2026-12-22 the user started and stopped a real recording from the iPad; scenes and volume worked during it.
-Not yet confirmed on real hardware: the replay buffer (off in OBS) and the stream button.
+On 2026-12-23 the user started and stopped a real stream from the iPad (about 10 seconds).
+Not yet confirmed on real hardware: the replay buffer (off in OBS).
 **Phase 4 (hardening): built.** The endurance test (pretend OBS, real Windows sound scanning) ran 78 of 240 minutes before the user stopped it: 5,540 taps, no errors, server memory 59.1 to 59.7 MB. A full 4 hours is not proven. Still to do: the user's own 4-hour stream.
 Home since 2026-12-23: `Desktop\DLIVE\stream deck`, started from the "Streamer Deck" desktop icon.
 V1 = phases 0-4. Finish, demonstrate and commit each phase before starting the next.
@@ -68,7 +69,7 @@ iPad (Safari) <-> HTTP + WebSocket <-> Python server on the PC <-> OBS (`localho
 
 ## Rules
 
-- Never start a real stream in tests. Use recording or fakes.
+- Never start a real stream in tests. Use recording or fakes. Tests that touch the real OBS must stop by themselves if the user goes live; one overlapped a real stream on 2026-12-23.
 - Back up the OBS profile and scene collection before changing anything in OBS.
 - Ask before installing system software or adding a firewall rule (show the rule first).
 - Local network only: no port forwarding, cloud hosting or paid services.
@@ -78,6 +79,10 @@ iPad (Safari) <-> HTTP + WebSocket <-> Python server on the PC <-> OBS (`localho
 - Stay inside the current phase. New ideas go in `BACKLOG.md`.
 - Say what was tested on real hardware and what only with fakes.
 - Explain in plain language, with exact steps for OBS, Windows and iPad tasks.
+
+## Ideas document
+
+`docs/IDEAS.md` is shared: the user writes ideas and to-dos there, and so may Claude. Get the newest version from GitHub before reading or editing it. Keep the user's own words; add to them, and tick or move items to Done when they are built. An idea there is not an order to build it. `BACKLOG.md` keeps the technical notes.
 
 ## Team
 
