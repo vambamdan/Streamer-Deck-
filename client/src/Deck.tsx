@@ -6,6 +6,7 @@ import { Bits } from "./Bits.tsx";
 import { ShowBar } from "./ShowBar.tsx";
 import { SoundControls, Sounds } from "./Sounds.tsx";
 import type { DeckState } from "./state.ts";
+import { Transitions } from "./Transitions.tsx";
 
 const FAILURE_SHOWN_MS = 3000;
 const PAGE_KEY = "deck-page";
@@ -69,7 +70,6 @@ export function Deck({ connection, snapshot }: { connection: Connection; snapsho
   const state = synced?.state;
   const obs = state?.obs;
   const usable = online && obs?.status === "connected";
-  const fixed = obs?.transitions.find((t) => t.name === obs.transition)?.fixed ?? false;
 
   return (
     <div className="deck">
@@ -92,7 +92,7 @@ export function Deck({ connection, snapshot }: { connection: Connection; snapsho
       {page === "Scenes" ? (
         <section className="stage" aria-label="Scenes">
           {obs && (
-            <div className={`scenes${obs.scenes.length <= 6 ? " few" : ""}${usable ? "" : " dim"}`} style={{ "--columns": columnsFor(obs.scenes.length) } as CSSProperties}>
+            <div className={`scenes${obs.scenes.length <= 6 ? " few" : obs.scenes.length > 12 ? " many" : ""}${usable ? "" : " dim"}`} style={{ "--columns": columnsFor(obs.scenes.length) } as CSSProperties}>
               {obs.scenes.map((scene) => {
                 const live = usable && scene === obs.scene;
                 const key = `scene:${scene}`;
@@ -133,59 +133,8 @@ export function Deck({ connection, snapshot }: { connection: Connection; snapsho
           ))}
         </div>
         {page === "Sounds" && state && <SoundControls state={state} online={online} taps={{ tap, mark, fail }} />}
-        {page === "Scenes" && obs && obs.transitions.length > 0 && (
-          <div className={`transitions${usable ? "" : " dim"}`}>
-            <div className="choice" role="group" aria-label="Transition">
-              <span>Transition</span>
-              {obs.transitions.map(({ name }) => (
-                <button
-                  key={name}
-                  className={`chip${name === obs.transition ? " chosen" : ""}${mark(`transition:${name}`)}`}
-                  aria-pressed={name === obs.transition}
-                  disabled={!usable}
-                  onClick={() => tap(`transition:${name}`, "transition.set", { transition: name })}
-                >
-                  {name}
-                </button>
-              ))}
-            </div>
-            <Durations state={state!} usable={usable} fixed={fixed} tap={tap} mark={mark} />
-          </div>
-        )}
+        {page === "Scenes" && state && <Transitions state={state} usable={usable} taps={{ tap, mark, fail }} />}
       </footer>
-    </div>
-  );
-}
-
-function Durations({ state, usable, fixed, tap, mark }: {
-  state: DeckState;
-  usable: boolean;
-  fixed: boolean;
-  tap: (key: string, action: string, args: Record<string, unknown>) => void;
-  mark: (key: string) => string;
-}) {
-  if (fixed) {
-    return <div className="choice"><span>{state.obs.transition} has no adjustable duration</span></div>;
-  }
-  const current = state.obs.duration_ms;
-  const choices = [...state.deck.durations_ms];
-  // A duration typed in OBS itself still shows up as the chosen one.
-  if (current !== null && !choices.includes(current)) choices.push(current);
-  choices.sort((a, b) => a - b);
-  return (
-    <div className="choice" role="group" aria-label="Transition duration">
-      <span>Duration</span>
-      {choices.map((ms) => (
-        <button
-          key={ms}
-          className={`chip${ms === current ? " chosen" : ""}${mark(`duration:${ms}`)}`}
-          aria-pressed={ms === current}
-          disabled={!usable}
-          onClick={() => tap(`duration:${ms}`, "transition.duration", { ms })}
-        >
-          {ms / 1000} s
-        </button>
-      ))}
     </div>
   );
 }

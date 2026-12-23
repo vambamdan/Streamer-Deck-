@@ -27,7 +27,8 @@ class ObsServer:
         self.settings = {}
         self.items = {}  # by scene: what GetSceneItemList answers
         self.animations = []
-        self.media = "NONE"
+        self.media = {}
+        self.pages = []
         self.monitor = "OBS_MONITORING_TYPE_NONE"
         self.silent_inputs = ["Display Capture"]  # inputs without sound
         self.stream = {"outputActive": False, "outputReconnecting": False, "outputDuration": 0,
@@ -117,8 +118,8 @@ class ObsServer:
                 return 100, {"currentProgramSceneName": self.scene, "scenes": scenes[::-1]}
             case "GetSceneTransitionList":
                 return 100, {"transitions": [
-                    {"transitionName": "Cut", "transitionFixed": True},
-                    {"transitionName": "Fade", "transitionFixed": False},
+                    {"transitionName": "Cut", "transitionKind": "cut_transition", "transitionFixed": True},
+                    {"transitionName": "Fade", "transitionKind": "fade_transition", "transitionFixed": False},
                 ]}
             case "GetCurrentSceneTransition":
                 duration = None if self.transition == "Cut" else self.duration
@@ -158,9 +159,11 @@ class ObsServer:
             case "GetSceneItemList":
                 return 100, {"sceneItems": self.items.get(data["sceneName"], [])}
             case "GetMediaInputStatus":
-                return 100, {"mediaState": f"OBS_MEDIA_STATE_{self.media}"}
+                return 100, {"mediaState": f"OBS_MEDIA_STATE_{self.media.get(data['inputName'], 'NONE')}"}
             case "TriggerMediaInputAction":
-                self.media = "PLAYING"
+                self.media[data["inputName"]] = "PLAYING" if data["mediaAction"].endswith("RESTART") else "STOPPED"
+            case "CallVendorRequest":
+                self.pages.append(data["requestData"])
             case "GetInputAudioMonitorType":
                 return 100, {"monitorType": self.monitor}
             case "SetInputAudioMonitorType":
@@ -171,6 +174,8 @@ class ObsServer:
                 return 100, {"propertyItems": [{"itemName": w, "itemValue": w, "itemEnabled": True} for w in self.windows]}
             case "SetInputSettings":
                 self.settings.setdefault(data["inputName"], {}).update(data["inputSettings"])
+                if "local_file" in data["inputSettings"]:
+                    self.media[data["inputName"]] = "PLAYING" if data["inputSettings"]["local_file"] else "NONE"
             case "GetInputList":
                 return 100, {"inputs": [{"inputName": n} for n in [*self.inputs, *self.silent_inputs]]}
             case "GetInputVolume" | "GetInputMute" | "SetInputVolume" | "SetInputMute" if data["inputName"] not in self.inputs:

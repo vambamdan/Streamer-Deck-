@@ -23,6 +23,8 @@ from .network import LocalOnly
 from .obs.base import INITIAL_OBS_STATE, ObsAdapter
 from .sounds import Soundboard
 from .state import StateStore
+from .stock import Stock
+from .transitions import TransitionSwitch
 
 CSP = "default-src 'self'; connect-src 'self' ws:; frame-ancestors 'none'"
 
@@ -138,6 +140,25 @@ def register_sound_actions(actions: ActionRegistry, sounds: Soundboard) -> None:
     actions.register("sound.heard", SwitchArgs, set_heard)
 
 
+def register_stock_actions(actions: ActionRegistry, stock: Stock) -> None:
+    async def died(args: NoArgs) -> None:
+        await stock.died()
+
+    async def undo(args: NoArgs) -> None:
+        await stock.undo()
+
+    async def reset(args: NoArgs) -> None:
+        await stock.reset()
+
+    async def set_shown(args: SwitchArgs) -> None:
+        await stock.set_shown(args.on)
+
+    actions.register("stock.died", NoArgs, died)
+    actions.register("stock.undo", NoArgs, undo)
+    actions.register("stock.reset", NoArgs, reset)
+    actions.register("stock.shown", SwitchArgs, set_shown)
+
+
 def create_app(
     config: Config,
     obs: ObsAdapter,
@@ -149,14 +170,15 @@ def create_app(
     fake: bool = False,
     sounds_dir: Path = Path("sounds"),
     effects_dir: Path = Path("effects"),
+    data_dir: Path = Path("data"),
 ) -> FastAPI:
     store = StateStore({
         "deck": {"fake": fake, "build": hashlib.sha256((client_dir / "index.html").read_bytes()).hexdigest()[:12], "durations_ms": config.transitions.durations_ms},
         "obs": INITIAL_OBS_STATE,
         "channels": {channel.id: None for channel in config.channels},
         "audio": {"apps": [], "inputs": []},
-        "sounds": {"available": False, "list": [], "playing": None, "heard": None},
-        "bits": {"fire": None},
+        "sounds": {"available": False, "list": [], "playing": [], "heard": None},
+        "bits": {"fire": None, "stock": None},
     })
     mixer = Mixer(config.channels, obs, audio, store.patch, save_channel)
     game = None
@@ -166,6 +188,12 @@ def create_app(
     actions = ActionRegistry()
     register_obs_actions(actions, obs)
     register_mixer_actions(actions, mixer)
+    transitions = TransitionSwitch(obs)
+
+    async def set_transitions(args: SwitchArgs) -> None:
+        await transitions.set(args.on)
+
+    actions.register("transition.enabled", SwitchArgs, set_transitions)
     sounds = None
     if config.sounds.source:
         sounds = Soundboard(sounds_dir, config.sounds.source, obs, store.patch)
@@ -179,6 +207,10 @@ def create_app(
             await fire.play()
 
         actions.register("fire.play", NoArgs, play_fire)
+    stock = None
+    if config.stock.source:
+        stock = Stock(data_dir / "share_price.json", effects_dir / "share_crash.wav", config.stock.source, obs, sounds, store.patch)
+        register_stock_actions(actions, stock)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -188,15 +220,18 @@ def create_app(
                 game.on_audio(snapshot)
 
         def on_obs(changes):
+            transitions.on_obs(changes)
+            if sounds:
+                changes = sounds.on_obs(changes)
             if fire:
                 changes = fire.on_obs(changes)
+            if stock:
+                stock.on_obs(changes)
             mixer.on_obs(changes)
             if game:
                 game.on_obs(changes)
-            if sounds:
-                sounds.on_obs(changes)
 
-        helpers = [asyncio.create_task(part.run()) for part in (game, sounds, fire) if part]
+        helpers = [asyncio.create_task(part.run()) for part in (game, sounds, fire, stock) if part]
         await audio.start(on_audio)
         await obs.start(on_obs)
         yield

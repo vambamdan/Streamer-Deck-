@@ -67,10 +67,19 @@ address for this PC.
 
 Put sound files (mp3, wav, ogg, flac or m4a) in the `sounds` folder. They appear on the iPad's Sounds page within a few seconds.
 The file name is the button's name. A number in front, such as `03 Sad quarter.wav`, only sets the order.
-Use sounds you made or may broadcast. The nine that come with the deck were made for it.
+Use sounds you made or may broadcast. The twenty that come with the deck were made for it.
+Pads play when touched and can be spammed. Different sounds play together; KILL silences them all at once.
 
 ## Fire button
 
 Hold FIRE on the Bits page for one second: the camera zooms in, the TERMINATED stamp slams down, and it all disappears by itself after about three seconds.
 If the zoom misses your face, change `focus` under `fire` in `config.yaml` and restart the deck.
-A new scene needs the `Fire effect` scene added to it as a source, on top of the list and hidden (eye icon off).
+
+## Share price
+
+I DIED on the Bits page makes the REGDAWG share price fall. It shows for eight seconds, or all the time with "Always on screen". The count survives a restart of the deck; hold "Hold to reset" for a new day.
+Move or resize it in OBS like any other source.
+
+## Adding a scene
+
+The deck shows up to 15 scenes without scrolling. In OBS, add these existing sources to each new scene, or it stays silent: `Game`, `Chrome`, `TeamSpeak`, `Soundboard pads`, `Share price`, and on top `Fire effect`, hidden (eye icon off).

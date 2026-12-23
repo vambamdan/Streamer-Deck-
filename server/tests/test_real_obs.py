@@ -64,7 +64,7 @@ async def test_reads_everything_on_connect(server):
             "status": "connected",
             "scenes": ["Facecam", "Gameplay", "BRB"],
             "scene": "Facecam",
-            "transitions": [{"name": "Cut", "fixed": True}, {"name": "Fade", "fixed": False}],
+            "transitions": [{"name": "Cut", "fixed": True, "cut": True}, {"name": "Fade", "fixed": False, "cut": False}],
             "transition": "Fade",
             "duration_ms": 300,
             "inputs": {"Mic/Aux": {"mul": 1.0, "muted": False}, "Desktop Audio": {"mul": 0.5, "muted": True}},

@@ -2,6 +2,7 @@
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any, Protocol
 
 Publish = Callable[[dict[str, Any]], None]
@@ -11,7 +12,7 @@ INITIAL_OBS_STATE: dict[str, Any] = {
     "status": "offline",
     "scenes": [],  # names, in the order OBS shows them
     "scene": None,
-    "transitions": [],  # [{"name": str, "fixed": bool}]; fixed ones have no duration
+    "transitions": [],  # [{"name": str, "fixed": bool, "cut": bool}]; fixed ones have no duration
     "transition": None,
     "duration_ms": None,
     "stream": None,
@@ -23,9 +24,12 @@ INITIAL_OBS_STATE: dict[str, Any] = {
 NO_OUTPUTS: dict[str, Any] = {"obs.stream": None, "obs.record": None, "obs.replay": None}
 
 
+MONITOR_OFF, MONITOR_ON = "OBS_MONITORING_TYPE_NONE", "OBS_MONITORING_TYPE_MONITOR_AND_OUTPUT"
+
+
 @dataclass(frozen=True)
 class Step:
-    """One thing to do in an animation that OBS plays by itself, frame by frame."""
+    """One thing to do in a batch: an animation played frame by frame, or changes that belong together."""
 
     request: str
     data: dict[str, Any]
@@ -42,6 +46,36 @@ class Step:
     def move(scene: str, item: int, x: float, y: float, scale: float) -> "Step":
         return Step("SetSceneItemTransform", {"sceneName": scene, "sceneItemId": item, "sceneItemTransform": {
             "positionX": x, "positionY": y, "scaleX": scale, "scaleY": scale}})
+
+    @staticmethod
+    def load(source: str, file: str | None) -> "Step":
+        """Plays a file from the start in a media source, or empties it."""
+        return Step("SetInputSettings", {"inputName": source, "inputSettings": {
+            "local_file": Path(file).as_posix() if file else "", "is_local_file": True, "looping": False}})
+
+    @staticmethod
+    def restart(source: str) -> "Step":
+        return Step("TriggerMediaInputAction", {
+            "inputName": source, "mediaAction": "OBS_WEBSOCKET_MEDIA_INPUT_ACTION_RESTART"})
+
+    @staticmethod
+    def stop_media(source: str) -> "Step":
+        return Step("TriggerMediaInputAction", {
+            "inputName": source, "mediaAction": "OBS_WEBSOCKET_MEDIA_INPUT_ACTION_STOP"})
+
+    @staticmethod
+    def mute(source: str, muted: bool) -> "Step":
+        return Step("SetInputMute", {"inputName": source, "inputMuted": muted})
+
+    @staticmethod
+    def volume(source: str, mul: float) -> "Step":
+        return Step("SetInputVolume", {"inputName": source, "inputVolumeMul": mul})
+
+    @staticmethod
+    def monitor(source: str, on: bool) -> "Step":
+        """Whether the PC's user hears the source too, besides the stream."""
+        return Step("SetInputAudioMonitorType", {
+            "inputName": source, "monitorType": MONITOR_ON if on else MONITOR_OFF})
 
 
 class ObsAdapter(Protocol):
@@ -66,14 +100,7 @@ class ObsAdapter(Protocol):
     async def set_input_program(self, name: str, program: str) -> None:
         """Makes an Application Audio Capture source listen to a running program, such as "Game.exe"."""
         ...
-    async def set_media_file(self, name: str, path: str | None) -> None:
-        """Plays a file from the start in a media source, or stops and empties it."""
-        ...
-    async def restart_media(self, name: str) -> None: ...
     async def is_media_playing(self, name: str) -> bool: ...
-    async def set_monitored(self, name: str, on: bool) -> None:
-        """Whether the PC's user hears the source too, besides the stream."""
-        ...
     async def is_monitored(self, name: str) -> bool: ...
     async def canvas(self) -> tuple[int, int, float]:
         """Width, height and frames per second."""
@@ -82,6 +109,12 @@ class ObsAdapter(Protocol):
         """By source name: {"id", "visible", "width", "height"}, with the source's own size."""
         ...
     async def run_frames(self, steps: list[Step]) -> None: ...
+    async def run_steps(self, steps: list[Step]) -> None:
+        """Like run_frames, but as fast as possible."""
+        ...
+    async def send_to_pages(self, event: str, data: dict[str, Any]) -> None:
+        """Sends an event to the web pages in OBS's browser sources."""
+        ...
     async def set_streaming(self, on: bool) -> None: ...
     async def set_recording(self, on: bool) -> None: ...
     async def start_replay(self) -> None: ...

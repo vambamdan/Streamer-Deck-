@@ -1,0 +1,80 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>REGDAWG share price</title>
+<style>
+  html, body { margin: 0; background: transparent; overflow: hidden; }
+  #board {
+    box-sizing: border-box; width: 620px; height: 280px; margin: 10px; padding: 18px 22px;
+    background: rgba(14, 12, 10, .93); border: 3px solid #d4a94a; border-radius: 10px; color: #f4eee2;
+    font-family: "Segoe UI", sans-serif; opacity: 0; transform: translateX(110%);
+    transition: transform .35s cubic-bezier(.2, .9, .3, 1), opacity .2s;
+  }
+  #board.on { opacity: 1; transform: none; }
+  #board.crash { border-color: #ff3b3f; animation: shake .4s linear; }
+  @keyframes shake { 0%, 100% { translate: 0 0 } 15% { translate: -10px 6px } 35% { translate: 9px -5px } 55% { translate: -6px 4px } 75% { translate: 4px -2px } }
+  .row { display: flex; justify-content: space-between; align-items: baseline; }
+  #name { font-size: 26px; font-weight: 800; letter-spacing: .06em; color: #d4a94a; }
+  #deaths { font-size: 24px; font-weight: 700; }
+  #price { font-size: 62px; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  #change { font-size: 34px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .down { color: #ff5a5d; } .flat { color: #b9b09f; }
+  svg { display: block; width: 100%; height: 92px; margin-top: 2px; overflow: visible; }
+  #news { margin-top: 6px; font-size: 20px; font-weight: 600; color: #cfc6b5; white-space: nowrap; }
+</style>
+<div id="board">
+  <div class="row"><span id="name">REGDAWG INC.</span><span id="deaths"></span></div>
+  <div class="row"><span id="price"></span><span id="change"></span></div>
+  <svg viewBox="0 0 570 92" preserveAspectRatio="none"><polyline id="line" fill="none" stroke-width="5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>
+  <div id="news"></div>
+</div>
+<script>
+  const FALL_MS = 900;       // the thud in share_crash.wav comes at this moment
+  const SILENCE_MS = 6000;   // the deck repeats itself every second; without it, show nothing
+  const NEWS = [
+    "Shareholders have questions.", "The board calls it “a learning moment”.", "The CEO blames the interns.",
+    "Analysts downgrade to “yikes”.", "HR has been notified.", "The yacht is now a kayak.",
+    "The coffee budget has been cut.", "Investors spotted leaving through the window.",
+    "The CEO insists that was lag.", "The office plants have been sold.",
+  ];
+  const $ = (id) => document.getElementById(id);
+  let shown = null, frame = 0, heard = 0;
+
+  function draw(price, history, start, deaths) {
+    $("price").textContent = "$" + price.toFixed(2);
+    const percent = (price / start - 1) * 100;
+    $("change").textContent = percent < -0.05 ? "▼ " + Math.abs(percent).toFixed(1) + "%" : "● 0.0%";
+    $("change").className = percent < -0.05 ? "down" : "flat";
+    $("deaths").textContent = "Deaths: " + deaths;
+    const top = Math.max(...history, start) * 1.02, low = Math.min(...history) * 0.9;
+    $("line").setAttribute("points", history.map((p, i) =>
+      (i / (history.length - 1) * 570).toFixed(1) + "," + (88 - (p - low) / (top - low) * 84).toFixed(1)).join(" "));
+    $("line").setAttribute("stroke", percent < -0.05 ? "#ff5a5d" : "#d4a94a");
+  }
+
+  function show(next) {
+    heard = performance.now();
+    $("board").classList.toggle("on", next.visible);
+    if (shown && shown.deaths === next.deaths && shown.price === next.price) return;
+    const before = shown;
+    shown = next;
+    cancelAnimationFrame(frame);
+    $("board").classList.remove("crash");
+    if (!before || next.deaths <= before.deaths) {
+      $("news").textContent = next.deaths ? NEWS[next.deaths % NEWS.length] : "Trading is open. Confidence is high.";
+      return draw(next.price, next.history, next.start, next.deaths);
+    }
+    $("news").textContent = "BREAKING: the CEO has died again.";
+    const began = performance.now(), steady = next.history.slice(0, -1);
+    (function fall(now) {
+      const part = Math.min(1, Math.max(0, (now - began) / FALL_MS)), price = before.price + (next.price - before.price) * part * part;
+      draw(price, [...steady, price], next.start, next.deaths);
+      if (part < 1) return void (frame = requestAnimationFrame(fall));
+      $("board").classList.add("crash");
+      $("news").textContent = NEWS[next.deaths % NEWS.length];
+    })(began);
+  }
+
+  window.addEventListener("regdawg-share-price", ({ detail }) =>
+    show({ ...detail, history: detail.history.split(" ").map(Number) }));
+  setInterval(() => { if (performance.now() - heard > SILENCE_MS) $("board").classList.remove("on"); }, 1000);
+</script>

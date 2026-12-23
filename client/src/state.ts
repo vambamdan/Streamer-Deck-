@@ -32,7 +32,7 @@ export interface DeckState {
     status: "offline" | "connected" | "auth_failed";
     scenes: string[];
     scene: string | null;
-    transitions: { name: string; fixed: boolean }[];
+    transitions: { name: string; fixed: boolean; cut: boolean }[];
     transition: string | null;
     duration_ms: number | null;
     /** These three are null whenever the PC doesn't know, so an old state is never shown. */
@@ -48,12 +48,16 @@ export interface DeckState {
     /** False when OBS is closed or has no soundboard source. */
     available: boolean;
     list: { id: string; name: string }[];
-    playing: string | null;
+    /** The ids of the sounds viewers hear now. */
+    playing: string[];
     /** Whether the user hears the sounds too, or null when unknown. */
     heard: boolean | null;
   };
   /** Null when the bit is not set up in OBS, or OBS is gone. */
-  bits: { fire: "ready" | "running" | null };
+  bits: {
+    fire: "ready" | "running" | null;
+    stock: { price: number; deaths: number; shown: boolean; undo: boolean } | null;
+  };
 }
 
 export interface Synced {

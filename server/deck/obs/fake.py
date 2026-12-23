@@ -3,21 +3,25 @@
 import time
 
 from ..actions import ActionError
-from .base import NO_OUTPUTS, Publish, Step
+from .base import MONITOR_ON, NO_OUTPUTS, Publish, Step
 
 
 class FakeObs:
     def __init__(self) -> None:
-        self.scenes = ["Facecam", "Gameplay", "In the Cyber Bunker", "Be Right Back", "Fire effect"]
-        self.transitions = [{"name": "Cut", "fixed": True}, {"name": "Fade", "fixed": False}]
+        self.scenes = ["Facecam", "Gameplay", "In the Cyber Bunker", "Be Right Back", "Fire effect", "Soundboard pads"]
+        self.transitions = [{"name": "Cut", "fixed": True, "cut": True},
+                            {"name": "Fade", "fixed": False, "cut": False}]
         self.scene = "Facecam"
         self.transition = "Fade"
         self.duration_ms = 300
-        self.inputs = {name: {"mul": 1.0, "muted": False} for name in ("Desktop Audio", "Mic/Aux", "Browser", "Game", "Soundboard")}
+        self.inputs = {name: {"mul": 1.0, "muted": False} for name in ("Desktop Audio", "Mic/Aux", "Browser", "Game", "Share price", "Soundboard",
+                                                                         *(f"Soundboard pad {n}" for n in range(1, 11)))}
         self.programs: dict[str, str] = {}  # what each app capture source listens to
         self.steps: list[Step] = []
-        self.media: str | None = None  # the file that is playing
-        self.monitored = False
+        self.playing: dict[str, float] = {}  # media sources, and when each one started
+        self.files: dict[str, str] = {}
+        self.monitored: dict[str, bool] = {}
+        self.pages: list[dict] = []  # what browser sources were sent
         self.started: dict[str, float | None] = {"stream": None, "record": None}
         self.replay = {"state": "off", "saves": 0}
         self.online = True
@@ -73,22 +77,11 @@ class FakeObs:
         self._require(name in self.inputs)
         self.programs[name] = program
 
-    async def set_media_file(self, name: str, path: str | None) -> None:
-        self._require(name in self.inputs)
-        self.media = path
-
-    async def restart_media(self, name: str) -> None:
-        self._require(self.media is not None)
-
     async def is_media_playing(self, name: str) -> bool:
-        return self.media is not None
-
-    async def set_monitored(self, name: str, on: bool) -> None:
-        self._require(name in self.inputs)
-        self.monitored = on
+        return time.monotonic() - self.playing.get(name, -99) < 2
 
     async def is_monitored(self, name: str) -> bool:
-        return self.monitored
+        return self.monitored.get(name, False)
 
     async def canvas(self) -> tuple[int, int, float]:
         return 1920, 1080, 60.0
@@ -101,6 +94,31 @@ class FakeObs:
     async def run_frames(self, steps: list[Step]) -> None:
         self._require(True)
         self.steps += steps
+
+    async def run_steps(self, steps: list[Step]) -> None:
+        self._require(True)
+        for step in steps:
+            name = step.data["inputName"]
+            match step.request:
+                case "SetInputSettings":
+                    self.files[name] = step.data["inputSettings"]["local_file"]
+                    self.playing.pop(name, None)
+                    if self.files[name]:
+                        self.playing[name] = time.monotonic()
+                case "TriggerMediaInputAction":
+                    self.playing.pop(name, None)
+                    if step.data["mediaAction"].endswith("RESTART"):
+                        self.playing[name] = time.monotonic()
+                case "SetInputMute":
+                    self.inputs[name]["muted"] = step.data["inputMuted"]
+                case "SetInputVolume":
+                    self.inputs[name]["mul"] = step.data["inputVolumeMul"]
+                case "SetInputAudioMonitorType":
+                    self.monitored[name] = step.data["monitorType"] == MONITOR_ON
+
+    async def send_to_pages(self, event: str, data: dict) -> None:
+        self._require(True)
+        self.pages.append(data)
 
     async def set_streaming(self, on: bool) -> None:
         self._run("stream", on)

@@ -2,14 +2,13 @@
 
 import asyncio
 import logging
-from pathlib import Path
 from typing import Any
 
 import simpleobsws
 from websockets.exceptions import WebSocketException
 
 from ..actions import ActionError
-from .base import NO_OUTPUTS, Publish, Step
+from .base import MONITOR_OFF, NO_OUTPUTS, Publish, Step
 from .outputs import Outputs
 
 log = logging.getLogger(__name__)
@@ -25,7 +24,6 @@ ANIMATION_TIMEOUT = 12
 CHECK_OUTPUTS_EVERY = 1.0
 ALREADY_RUNNING, NOT_RUNNING = 500, 501
 PLAYING_STATES = {f"OBS_MEDIA_STATE_{state}" for state in ("PLAYING", "OPENING", "BUFFERING")}
-MONITOR_OFF, MONITOR_ON = "OBS_MONITORING_TYPE_NONE", "OBS_MONITORING_TYPE_MONITOR_AND_OUTPUT"
 MATCH_BY_PROGRAM = 2  # OBS then finds the program again after a restart, whatever its window title
 
 REFRESH_ON = {
@@ -97,20 +95,8 @@ class RealObs:
         await self._command("SetInputSettings", {
             "inputName": name, "inputSettings": {"window": window, "priority": MATCH_BY_PROGRAM}})
 
-    async def set_media_file(self, name: str, path: str | None) -> None:
-        settings = {"local_file": Path(path).as_posix() if path else "", "is_local_file": True, "looping": False}
-        await self._command("SetInputSettings", {"inputName": name, "inputSettings": settings})
-
-    async def restart_media(self, name: str) -> None:
-        await self._command("TriggerMediaInputAction", {
-            "inputName": name, "mediaAction": "OBS_WEBSOCKET_MEDIA_INPUT_ACTION_RESTART"})
-
     async def is_media_playing(self, name: str) -> bool:
         return (await self._command("GetMediaInputStatus", {"inputName": name}))["mediaState"] in PLAYING_STATES
-
-    async def set_monitored(self, name: str, on: bool) -> None:
-        await self._command("SetInputAudioMonitorType", {
-            "inputName": name, "monitorType": MONITOR_ON if on else MONITOR_OFF})
 
     async def is_monitored(self, name: str) -> bool:
         return (await self._command("GetInputAudioMonitorType", {"inputName": name}))["monitorType"] != MONITOR_OFF
@@ -127,12 +113,22 @@ class RealObs:
         } for item in items}
 
     async def run_frames(self, steps: list[Step]) -> None:
+        await self._batch(steps, simpleobsws.RequestBatchExecutionType.SerialFrame, ANIMATION_TIMEOUT)
+
+    async def run_steps(self, steps: list[Step]) -> None:
+        await self._batch(steps, simpleobsws.RequestBatchExecutionType.SerialRealtime, REQUEST_TIMEOUT)
+
+    async def send_to_pages(self, event: str, data: dict[str, Any]) -> None:
+        await self._command("CallVendorRequest", {"vendorName": "obs-browser", "requestType": "emit_event",
+                                                  "requestData": {"event_name": event, "event_data": data}})
+
+    async def _batch(self, steps: list[Step], how: simpleobsws.RequestBatchExecutionType, timeout: float) -> None:
         if self._client is None:
             raise ActionError("obs_offline")
         try:
             answers = await self._client.call_batch(
-                [simpleobsws.Request(step.request, step.data) for step in steps], timeout=ANIMATION_TIMEOUT,
-                execution_type=simpleobsws.RequestBatchExecutionType.SerialFrame)
+                [simpleobsws.Request(step.request, step.data) for step in steps], timeout=timeout,
+                execution_type=how)
         except simpleobsws.MessageTimeout:
             raise ActionError("obs_timeout") from None
         except (simpleobsws.NotIdentifiedError, WebSocketException, OSError):
@@ -277,7 +273,8 @@ class RealObs:
             "obs.scenes": [s["sceneName"] for s in sorted(scenes["scenes"], key=lambda s: -s["sceneIndex"])],
             "obs.scene": scenes["currentProgramSceneName"],
             "obs.transitions": [
-                {"name": t["transitionName"], "fixed": t["transitionFixed"]} for t in transitions["transitions"]
+                {"name": t["transitionName"], "fixed": t["transitionFixed"],
+                 "cut": t["transitionKind"] == "cut_transition"} for t in transitions["transitions"]
             ],
             "obs.transition": current["transitionName"],
             "obs.duration_ms": current["transitionDuration"],

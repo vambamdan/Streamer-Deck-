@@ -2,7 +2,11 @@
 
 ## Soundboard (built 2026-12-23)
 
-Still open: volume per sound, sounds that overlap, changing tiles on the iPad.
+Still open: volume per sound, changing pads on the iPad.
+
+## New scenes (2026-12-23)
+
+The user wants up to 15 scenes. A new scene is silent and has no bits until these are added: Game, Chrome, TeamSpeak, Soundboard pads, Share price, Fire effect (hidden, on top). Idea: the deck offers to add what is missing.
 
 - A page of buttons that play sound files on stream, with its own volume and stop-all.
 - Plan: files go in a `sounds` folder on the PC; the iPad sends a sound's id, never a path. Played through OBS, with a choice to hear it too. Per-sound volume, evened-out loudness, and no accidental double plays.

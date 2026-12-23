@@ -61,6 +61,10 @@ Part = Annotated[float, Field(ge=0, le=1)]
 Name = Annotated[str, Field(min_length=1, max_length=300)]
 
 
+class StockConfig(Section):
+    source: Name | None = None
+
+
 class FireConfig(Section):
     scene: Name | None = None
     camera: Name = "Video Capture Device"
@@ -75,6 +79,7 @@ class Config(Section):
     game: GameConfig = GameConfig()
     sounds: SoundsConfig = SoundsConfig()
     fire: FireConfig = FireConfig()
+    stock: StockConfig = StockConfig()
     channels: Annotated[list[ChannelConfig], Field(max_length=8)] = []
 
     @model_validator(mode="after")

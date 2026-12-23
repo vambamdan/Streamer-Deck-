@@ -25,7 +25,9 @@ iPad (Safari) <-> HTTP + WebSocket <-> Python server on the PC <-> OBS (`localho
 - OBS and audio sit behind interfaces, each with a fake for tests.
 - `mixer.py` turns OBS inputs and Windows apps into channels. Sliders are 0-1; for OBS, volume = slider cubed.
 - `obs/outputs.py` follows the stream, recording and replay buffer from OBS events plus a status check every second. When OBS is gone they are `null`, never an old "live".
-- `sounds.py` is the soundboard: files in `sounds/` play through one OBS media source (`sounds.source`), so a new sound replaces the old one. Devices send a sound's id, never a path. The source is emptied after each sound, or OBS would replay it at startup. The channel with id `sounds` is its volume, shown on the Sounds page only.
+- `sounds.py` is the soundboard: files in `sounds/` play through ten OBS media sources (`Soundboard pad 1` to `10`, in the scene `Soundboard pads`). Each hit goes to a rested player, because one that is restarted quickly stays silent. Different sounds overlap; the same sound cuts its previous hit. The kill switch mutes first: stopping alone leaves a tail. `sounds.source` plays nothing: the players copy its volume and mute (channel `sounds`, Sounds page only). Devices send a sound's id, never a path. Players are emptied when idle, or OBS would replay them at startup.
+- `transitions.py` is the transitions switch: off sets OBS to its Cut transition, on brings back the last other one.
+- `stock.py` is the falling share price. The count is kept in `data/share_price.json`. OBS draws `overlays/share_price.html` in the browser source `Share price` and gets the numbers through OBS's own browser events (no lists: OBS drops them).
 - `fire.py` is the Fire button. It animates only the OBS scene `Fire effect` (its own copy of the camera plus the stamp), which sits hidden on top of every scene; the user's layout is never moved. OBS plays the whole animation as one frame-by-frame batch ending with the overlay hidden. That scene is left out of the scene list. Files are in `effects/`.
 - `game.py` points the OBS source named in `game.source` at the running game (any Steam game with sound, or one in `game.programs`). Muting that source silences every game on stream only. The strip shows the game OBS confirmed.
 - The mic button on every page controls the channel with id `mic`.
@@ -53,14 +55,14 @@ iPad (Safari) <-> HTTP + WebSocket <-> Python server on the PC <-> OBS (`localho
 
 - Device sends `hello` (with token), `ping`, `sync`, `action`. Each carries `t`, the device's clock, so taps delayed by a Wi-Fi dropout are refused (`too_late`).
 - Server sends `state` (full), `patch` (`rev` + 1 each time; a gap triggers `sync`), `result`, `pong`.
-- Actions are registered in `server/deck/app.py`: `scene.switch`, `transition.set`, `transition.duration`, `volume.set`, `volume.mute`, `channel.assign`, `stream.set`, `record.set`, `replay.start`, `replay.save`, `sound.play`, `sound.stop`, `sound.heard`, `fire.play`.
+- Actions are registered in `server/deck/app.py`: `scene.switch`, `transition.set`, `transition.duration`, `volume.set`, `volume.mute`, `channel.assign`, `stream.set`, `record.set`, `replay.start`, `replay.save`, `sound.play`, `sound.stop`, `sound.heard`, `fire.play`, `stock.died`, `stock.undo`, `stock.reset`, `stock.shown`, `transition.enabled`.
 - Different actions run at the same time; the same action on the same channel keeps its order.
 - Close codes: 4400 bad message, 4401 not paired.
 
 ## This PC (checked 2026-12-22)
 
 - Native Windows 11, Python 3.14.7, Git 2.55. Node.js 26.15.1.
-- OBS sound since 2026-12-23: Desktop Audio is muted. The stream hears Mic/Aux (Focusrite USB) and the app capture sources Game, Chrome and TeamSpeak, plus Soundboard, which must be in every scene (as must `Fire effect`, hidden and on top). Anything else, such as Discord, is silent on stream. To go back: unmute Desktop Audio and mute those three. Backups: `data/obs-backup-2026-12-23` and `-before-fire`.
+- OBS sound since 2026-12-23: Desktop Audio is muted. The stream hears Mic/Aux (Focusrite USB) and the app capture sources Game, Chrome and TeamSpeak, plus the soundboard. Every scene needs: Game, Chrome, TeamSpeak, `Soundboard pads`, `Share price`, and `Fire effect` hidden on top. Anything else, such as Discord, is silent on stream. To go back: unmute Desktop Audio and mute those three. Backups: `data/obs-backup-2026-12-23` `-before-fire` and `-before-pads`.
 - OBS 33.0.3 (Steam), obs-websocket 5.7.6. The WebSocket server is on, with a password (in `.env`).
 - The Ethernet network is set to Private. Firewall rule "Streamer Deck" allows inbound TCP 8765 from the local subnet, Private only.
 
@@ -84,6 +86,6 @@ The lead session is called **Spartacus**. It plans, writes the riskiest code, ch
 - Agents in `.claude/agents/`: `scout` (Haiku, lookups), `builder` (Sonnet, specified pieces), `reviewer` (Opus, once per phase), `market-researcher` (Sonnet, competitors and what streamers want).
 - The user has approved using these agents without asking each time. Say which were used and why.
 - Use an agent only when it saves time or raises quality; do small jobs directly. Two writers never share files.
-- Next, chosen by the user on 2026-12-23: the Fire button (built), then the falling share price (see `BACKLOG.md`).
+- Next, chosen by the user on 2026-12-23: the Fire button and the falling share price, both built. Ideas left: `BACKLOG.md`.
 - Priorities: quality first for mic, stream and security; cost first elsewhere.
 - Include a progress percentage in each progress report.

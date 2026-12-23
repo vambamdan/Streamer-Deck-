@@ -115,4 +115,4 @@ def test_from_the_ipad(obs, audio, client_dir, book, pairing, token, tmp_path):
             state = hello(socket, token)["state"]
             assert "Fire effect" not in state["obs"]["scenes"] and state["bits"]["fire"] == "ready"
             assert act(socket, "fire.play", {})[0] is None
-            assert obs.media.endswith("terminated.wav")
+            assert obs.files["Soundboard pad 1"].endswith("terminated.wav")

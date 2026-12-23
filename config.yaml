@@ -15,7 +15,7 @@ game:
   source: Game
   programs: []        # games from outside Steam, such as [Overwatch.exe]
 
-# The OBS media source that plays the files in the sounds folder.
+# The soundboard. This OBS source holds its volume; "Soundboard pad 1" to "10" play the sounds.
 sounds:
   source: Soundboard
 
@@ -26,6 +26,10 @@ fire:
   camera: Video Capture Device
   stamp: Fire stamp
   focus: [0.5, 0.45]
+
+# The falling share price: the OBS browser source that shows it.
+stock:
+  source: Share price
 
 # The volume strips, left to right. You can also change what each one controls on the iPad.
 # kind: obs    = one source's level in the OBS mix (target: its name in OBS)
