@@ -766,6 +766,78 @@ input:focus-visible {
   background: #4a1416;
 }
 
+/* --- bits --- */
+
+.bits {
+  height: 100%;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+
+.bit {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 16px;
+  border: 3px solid #7d1518;
+  border-radius: 8px;
+  background: var(--panel);
+  overflow: hidden;
+  touch-action: none;
+}
+
+.bit > span {
+  position: relative; /* above the hold fill */
+}
+
+.bit .name {
+  font-size: 46px;
+  font-weight: 800;
+}
+
+.bit .note {
+  font-size: 19px;
+  color: var(--muted);
+}
+
+.bit::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #7d1518;
+  transform: scaleX(0);
+  transform-origin: left;
+}
+
+.bit.holding::before {
+  transform: scaleX(1);
+  transition: transform 1s linear;
+}
+
+.bit.running {
+  border-color: var(--red);
+  background: #7d1518;
+}
+
+.bit.running .note,
+.bit.holding .note {
+  color: inherit;
+}
+
+.bit.failed {
+  border-style: dashed;
+  border-color: var(--red);
+}
+
+.bit:disabled:not(.running) {
+  opacity: 0.45;
+}
+
 .picker {
   position: fixed;
   inset: 0;
@@ -1039,6 +1111,20 @@ input:focus-visible {
 }
 
 @media (max-width: 500px) {
+  /* The four page buttons share one line. */
+  .dock > :first-child {
+    width: 100%;
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+  .dock > :first-child .chip {
+    flex: 1;
+    min-width: 0;
+    padding-inline: 4px;
+  }
+  .bit .name {
+    font-size: 34px;
+  }
   .status {
     flex-wrap: wrap;
     gap: 2px 12px;

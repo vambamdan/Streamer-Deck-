@@ -1,6 +1,7 @@
 """What the deck needs from OBS. Implemented by the real adapter and the fake."""
 
 from collections.abc import Callable
+from dataclasses import dataclass
 from typing import Any, Protocol
 
 Publish = Callable[[dict[str, Any]], None]
@@ -20,6 +21,27 @@ INITIAL_OBS_STATE: dict[str, Any] = {
 
 # What to show while OBS is gone: nothing, rather than an old "live" or "recording".
 NO_OUTPUTS: dict[str, Any] = {"obs.stream": None, "obs.record": None, "obs.replay": None}
+
+
+@dataclass(frozen=True)
+class Step:
+    """One thing to do in an animation that OBS plays by itself, frame by frame."""
+
+    request: str
+    data: dict[str, Any]
+
+    @staticmethod
+    def wait(frames: int) -> "Step":
+        return Step("Sleep", {"sleepFrames": frames})
+
+    @staticmethod
+    def show(scene: str, item: int, visible: bool) -> "Step":
+        return Step("SetSceneItemEnabled", {"sceneName": scene, "sceneItemId": item, "sceneItemEnabled": visible})
+
+    @staticmethod
+    def move(scene: str, item: int, x: float, y: float, scale: float) -> "Step":
+        return Step("SetSceneItemTransform", {"sceneName": scene, "sceneItemId": item, "sceneItemTransform": {
+            "positionX": x, "positionY": y, "scaleX": scale, "scaleY": scale}})
 
 
 class ObsAdapter(Protocol):
@@ -53,6 +75,13 @@ class ObsAdapter(Protocol):
         """Whether the PC's user hears the source too, besides the stream."""
         ...
     async def is_monitored(self, name: str) -> bool: ...
+    async def canvas(self) -> tuple[int, int, float]:
+        """Width, height and frames per second."""
+        ...
+    async def scene_items(self, scene: str) -> dict[str, dict[str, Any]]:
+        """By source name: {"id", "visible", "width", "height"}, with the source's own size."""
+        ...
+    async def run_frames(self, steps: list[Step]) -> None: ...
     async def set_streaming(self, on: bool) -> None: ...
     async def set_recording(self, on: bool) -> None: ...
     async def start_replay(self) -> None: ...

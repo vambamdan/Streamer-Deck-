@@ -19,6 +19,14 @@ game:
 sounds:
   source: Soundboard
 
+# The Fire button. `scene` is the overlay in OBS; focus is where your face is in the
+# camera picture: from left (0) to right (1), then from top (0) to bottom (1).
+fire:
+  scene: Fire effect
+  camera: Video Capture Device
+  stamp: Fire stamp
+  focus: [0.5, 0.45]
+
 # The volume strips, left to right. You can also change what each one controls on the iPad.
 # kind: obs    = one source's level in the OBS mix (target: its name in OBS)
 #       app    = one program's volume in Windows (target: its file name, such as Discord.exe)

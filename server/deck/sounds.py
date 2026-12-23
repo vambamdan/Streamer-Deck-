@@ -89,6 +89,15 @@ class Soundboard:
             self._started = time.monotonic()
             self._set_playing(id)
 
+    async def play_effect(self, file: Path) -> None:
+        """Plays a sound that has no button of its own."""
+        async with self._turn:
+            self._require_source()
+            await self._obs.set_media_file(self._source, None)  # so the same effect can play twice in a row
+            await self._obs.set_media_file(self._source, str(file))
+            self._started = time.monotonic()
+            self._set_playing("effect")
+
     async def stop(self) -> None:
         async with self._turn:
             self._require_source()

@@ -10,6 +10,7 @@ from obs_server import PASSWORD, ObsServer
 from deck.actions import ActionError
 from deck.obs import outputs, real
 from deck.obs.base import INITIAL_OBS_STATE
+from deck.obs.base import Step
 from deck.obs.real import RealObs
 from deck.state import StateStore
 
@@ -380,3 +381,18 @@ def test_starts_without_obs():
             assert store.get("obs.status") == "offline"
 
     asyncio.run(go())
+
+
+@scenario
+async def test_animations_run_frame_by_frame_and_failures_are_noticed(server):
+    async with running(server) as (adapter, store):
+        await until(store, status="connected")
+        assert await adapter.canvas() == (1920, 1080, 60)
+        server.items["Facecam"] = [{"sourceName": "Fire effect", "sceneItemId": 9, "sceneItemEnabled": True,
+                                    "sceneItemTransform": {"sourceWidth": 1920.0, "sourceHeight": 1080.0}}]
+        assert await adapter.scene_items("Facecam") == {"Fire effect": {"id": 9, "visible": True, "width": 1920, "height": 1080}}
+        await adapter.run_frames([Step.wait(1), Step.show("Facecam", 9, False)])
+        assert [r["requestType"] for r in server.animations[0]] == ["Sleep", "SetSceneItemEnabled"]
+        server.ready = False
+        with pytest.raises(ActionError, match="obs_refused"):
+            await adapter.run_frames([Step.wait(1)])

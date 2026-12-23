@@ -2,13 +2,14 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { Connection, Snapshot } from "./connection.ts";
 import { explain } from "./errors.ts";
 import { Mixer } from "./Mixer.tsx";
+import { Bits } from "./Bits.tsx";
 import { ShowBar } from "./ShowBar.tsx";
 import { SoundControls, Sounds } from "./Sounds.tsx";
 import type { DeckState } from "./state.ts";
 
 const FAILURE_SHOWN_MS = 3000;
 const PAGE_KEY = "deck-page";
-const PAGES = ["Scenes", "Volume", "Sounds"] as const;
+const PAGES = ["Scenes", "Volume", "Sounds", "Bits"] as const;
 type Page = (typeof PAGES)[number];
 
 interface Failure {
@@ -116,6 +117,7 @@ export function Deck({ connection, snapshot }: { connection: Connection; snapsho
         <section className="stage" aria-label={page}>
           {state && page === "Volume" && <Mixer connection={connection} state={state} online={online} taps={{ tap, mark, fail }} />}
           {state && page === "Sounds" && <Sounds connection={connection} state={state} online={online} taps={{ tap, mark, fail }} />}
+          {state && page === "Bits" && <Bits state={state} online={online} taps={{ tap, mark, fail }} />}
           {!online && <Trouble online={online} />}
         </section>
       )}

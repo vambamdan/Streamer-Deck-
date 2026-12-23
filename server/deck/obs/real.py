@@ -9,7 +9,7 @@ import simpleobsws
 from websockets.exceptions import WebSocketException
 
 from ..actions import ActionError
-from .base import NO_OUTPUTS, Publish
+from .base import NO_OUTPUTS, Publish, Step
 from .outputs import Outputs
 
 log = logging.getLogger(__name__)
@@ -21,6 +21,7 @@ AUTH_FAILED_CLOSE_CODE = 4009
 RETRY_DELAYS = (1, 2, 3, 5)
 LOGIN_TIMEOUT = 5
 REQUEST_TIMEOUT = 3
+ANIMATION_TIMEOUT = 12
 CHECK_OUTPUTS_EVERY = 1.0
 ALREADY_RUNNING, NOT_RUNNING = 500, 501
 PLAYING_STATES = {f"OBS_MEDIA_STATE_{state}" for state in ("PLAYING", "OPENING", "BUFFERING")}
@@ -113,6 +114,31 @@ class RealObs:
 
     async def is_monitored(self, name: str) -> bool:
         return (await self._command("GetInputAudioMonitorType", {"inputName": name}))["monitorType"] != MONITOR_OFF
+
+    async def canvas(self) -> tuple[int, int, float]:
+        video = await self._command("GetVideoSettings")
+        return video["baseWidth"], video["baseHeight"], video["fpsNumerator"] / video["fpsDenominator"]
+
+    async def scene_items(self, scene: str) -> dict[str, dict[str, Any]]:
+        items = (await self._command("GetSceneItemList", {"sceneName": scene}))["sceneItems"]
+        return {item["sourceName"]: {
+            "id": item["sceneItemId"], "visible": item["sceneItemEnabled"],
+            "width": item["sceneItemTransform"]["sourceWidth"], "height": item["sceneItemTransform"]["sourceHeight"],
+        } for item in items}
+
+    async def run_frames(self, steps: list[Step]) -> None:
+        if self._client is None:
+            raise ActionError("obs_offline")
+        try:
+            answers = await self._client.call_batch(
+                [simpleobsws.Request(step.request, step.data) for step in steps], timeout=ANIMATION_TIMEOUT,
+                execution_type=simpleobsws.RequestBatchExecutionType.SerialFrame)
+        except simpleobsws.MessageTimeout:
+            raise ActionError("obs_timeout") from None
+        except (simpleobsws.NotIdentifiedError, WebSocketException, OSError):
+            raise ActionError("obs_offline") from None
+        if not all(answer.ok() for answer in answers):
+            raise ActionError("obs_refused")
 
     async def set_streaming(self, on: bool) -> None:
         await self._command("StartStream" if on else "StopStream", fine=ALREADY_RUNNING if on else NOT_RUNNING)

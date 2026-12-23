@@ -3,18 +3,19 @@
 import time
 
 from ..actions import ActionError
-from .base import NO_OUTPUTS, Publish
+from .base import NO_OUTPUTS, Publish, Step
 
 
 class FakeObs:
     def __init__(self) -> None:
-        self.scenes = ["Facecam", "Gameplay", "In the Cyber Bunker", "Be Right Back"]
+        self.scenes = ["Facecam", "Gameplay", "In the Cyber Bunker", "Be Right Back", "Fire effect"]
         self.transitions = [{"name": "Cut", "fixed": True}, {"name": "Fade", "fixed": False}]
         self.scene = "Facecam"
         self.transition = "Fade"
         self.duration_ms = 300
         self.inputs = {name: {"mul": 1.0, "muted": False} for name in ("Desktop Audio", "Mic/Aux", "Browser", "Game", "Soundboard")}
         self.programs: dict[str, str] = {}  # what each app capture source listens to
+        self.steps: list[Step] = []
         self.media: str | None = None  # the file that is playing
         self.monitored = False
         self.started: dict[str, float | None] = {"stream": None, "record": None}
@@ -88,6 +89,18 @@ class FakeObs:
 
     async def is_monitored(self, name: str) -> bool:
         return self.monitored
+
+    async def canvas(self) -> tuple[int, int, float]:
+        return 1920, 1080, 60.0
+
+    async def scene_items(self, scene: str) -> dict[str, dict]:
+        self._require(scene in self.scenes)
+        item = lambda id: {"id": id, "visible": False, "width": 1600, "height": 900}
+        return {"Camera": item(1), "Fire stamp": item(2)} if scene == "Fire effect" else {"Fire effect": item(9)}
+
+    async def run_frames(self, steps: list[Step]) -> None:
+        self._require(True)
+        self.steps += steps
 
     async def set_streaming(self, on: bool) -> None:
         self._run("stream", on)

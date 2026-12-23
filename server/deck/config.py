@@ -57,12 +57,24 @@ class SoundsConfig(Section):
     source: Annotated[str, Field(min_length=1, max_length=300)] | None = None
 
 
+Part = Annotated[float, Field(ge=0, le=1)]
+Name = Annotated[str, Field(min_length=1, max_length=300)]
+
+
+class FireConfig(Section):
+    scene: Name | None = None
+    camera: Name = "Video Capture Device"
+    stamp: Name = "Fire stamp"
+    focus: tuple[Part, Part] = (0.5, 0.45)
+
+
 class Config(Section):
     server: ServerConfig = ServerConfig()
     obs: ObsConfig = ObsConfig()
     transitions: TransitionConfig = TransitionConfig()
     game: GameConfig = GameConfig()
     sounds: SoundsConfig = SoundsConfig()
+    fire: FireConfig = FireConfig()
     channels: Annotated[list[ChannelConfig], Field(max_length=8)] = []
 
     @model_validator(mode="after")

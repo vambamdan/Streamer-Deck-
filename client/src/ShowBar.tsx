@@ -134,7 +134,7 @@ function TapButton({ className, onTap, children }: { className: string; onTap: (
   );
 }
 
-function HoldButton({ className, onHeld, children }: { className: string; onHeld: () => void; children: ReactNode }) {
+export function HoldButton({ className, onHeld, children }: { className: string; onHeld: () => void; children: ReactNode }) {
   const [holding, setHolding] = useState(false);
   const heldRef = useRef(onHeld);
   heldRef.current = onHeld;

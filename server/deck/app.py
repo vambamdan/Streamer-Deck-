@@ -16,6 +16,7 @@ from .audio.base import AudioAdapter
 from .auth import DeviceBook, Pairing, PairingError
 from .config import Config, DurationMs
 from .connection import DeviceConnection
+from .fire import Fire
 from .game import GameSound
 from .mixer import Mixer, Save
 from .network import LocalOnly
@@ -147,6 +148,7 @@ def create_app(
     save_channel: Save = lambda id, kind, target: None,
     fake: bool = False,
     sounds_dir: Path = Path("sounds"),
+    effects_dir: Path = Path("effects"),
 ) -> FastAPI:
     store = StateStore({
         "deck": {"fake": fake, "build": hashlib.sha256((client_dir / "index.html").read_bytes()).hexdigest()[:12], "durations_ms": config.transitions.durations_ms},
@@ -154,6 +156,7 @@ def create_app(
         "channels": {channel.id: None for channel in config.channels},
         "audio": {"apps": [], "inputs": []},
         "sounds": {"available": False, "list": [], "playing": None, "heard": None},
+        "bits": {"fire": None},
     })
     mixer = Mixer(config.channels, obs, audio, store.patch, save_channel)
     game = None
@@ -168,6 +171,14 @@ def create_app(
         sounds = Soundboard(sounds_dir, config.sounds.source, obs, store.patch)
         store.patch(sounds.view())
         register_sound_actions(actions, sounds)
+    fire = None
+    if config.fire.scene:
+        fire = Fire(config.fire, effects_dir / "terminated.wav", obs, sounds, store.patch)
+
+        async def play_fire(args: NoArgs) -> None:
+            await fire.play()
+
+        actions.register("fire.play", NoArgs, play_fire)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -177,13 +188,15 @@ def create_app(
                 game.on_audio(snapshot)
 
         def on_obs(changes):
+            if fire:
+                changes = fire.on_obs(changes)
             mixer.on_obs(changes)
             if game:
                 game.on_obs(changes)
             if sounds:
                 sounds.on_obs(changes)
 
-        helpers = [asyncio.create_task(part.run()) for part in (game, sounds) if part]
+        helpers = [asyncio.create_task(part.run()) for part in (game, sounds, fire) if part]
         await audio.start(on_audio)
         await obs.start(on_obs)
         yield

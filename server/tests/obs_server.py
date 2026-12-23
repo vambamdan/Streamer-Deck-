@@ -1,5 +1,6 @@
 """A small stand-in for OBS's WebSocket server that speaks the real protocol, including login."""
 
+import asyncio
 import base64
 import hashlib
 
@@ -24,6 +25,8 @@ class ObsServer:
         self.inputs = {"Mic/Aux": [1.0, False], "Desktop Audio": [0.5, True]}
         self.windows = []  # what app capture sources can listen to
         self.settings = {}
+        self.items = {}  # by scene: what GetSceneItemList answers
+        self.animations = []
         self.media = "NONE"
         self.monitor = "OBS_MONITORING_TYPE_NONE"
         self.silent_inputs = ["Display Capture"]  # inputs without sound
@@ -71,6 +74,9 @@ class ObsServer:
                 if self.silent:
                     continue
                 if message["op"] == 8:
+                    if request.get("executionType") == 1:  # frame by frame
+                        self.animations.append(request["requests"])
+                        await asyncio.sleep(sum(r["requestData"].get("sleepFrames", 0) for r in request["requests"]) / 60)
                     results = [await self._result(r) for r in request["requests"]]
                     if self.on_batch:
                         await self.on_batch()
@@ -147,6 +153,10 @@ class ObsServer:
                 if not self.replay:
                     return 501, None
                 await self.event("ReplayBufferSaved", savedReplayPath="C:/private/replay.mkv")
+            case "GetVideoSettings":
+                return 100, {"baseWidth": 1920, "baseHeight": 1080, "fpsNumerator": 60, "fpsDenominator": 1}
+            case "GetSceneItemList":
+                return 100, {"sceneItems": self.items.get(data["sceneName"], [])}
             case "GetMediaInputStatus":
                 return 100, {"mediaState": f"OBS_MEDIA_STATE_{self.media}"}
             case "TriggerMediaInputAction":

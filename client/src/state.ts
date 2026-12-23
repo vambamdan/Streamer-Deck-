@@ -52,6 +52,8 @@ export interface DeckState {
     /** Whether the user hears the sounds too, or null when unknown. */
     heard: boolean | null;
   };
+  /** Null when the bit is not set up in OBS, or OBS is gone. */
+  bits: { fire: "ready" | "running" | null };
 }
 
 export interface Synced {
