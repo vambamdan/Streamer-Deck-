@@ -31,6 +31,14 @@ fire:
 stock:
   source: Share price
 
+# What a key or the Tools page may do on this PC. Each one needs an id, a name, and one of:
+#   open: a program, file or website      keys: a key combination      text: something to type
+# Examples (remove the # and the [] to use them):
+#   - {id: discord, name: Open Discord, open: "discord://"}
+#   - {id: mute-discord, name: Discord mute, keys: ctrl+shift+m}
+#   - {id: gg, name: Say GG, text: "Good game. You are all fired."}
+shortcuts: []
+
 # The volume strips, left to right. You can also change what each one controls on the iPad.
 # kind: obs    = one source's level in the OBS mix (target: its name in OBS)
 #       app    = one program's volume in Windows (target: its file name, such as Discord.exe)

@@ -1,5 +1,9 @@
 # Backlog
 
+## Left from the Stream Deck + XL (2026-12-25)
+
+See `docs/STREAM_DECK_XL_FEATURES.md`, "Still open". Also: a live picture on the Camera page (check the cost for games first), and a countdown viewers can see.
+
 ## Soundboard (built 2026-12-23)
 
 Still open: volume per sound, changing pads on the iPad.

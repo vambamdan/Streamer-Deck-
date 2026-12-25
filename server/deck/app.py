@@ -3,6 +3,7 @@
 import asyncio
 import hashlib
 from contextlib import asynccontextmanager
+from datetime import datetime
 from pathlib import Path
 from typing import Annotated, Literal
 
@@ -11,20 +12,24 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from .actions import ActionRegistry, Args
+from .actions import ActionError, ActionRegistry, Args
 from .audio.base import AudioAdapter
 from .auth import DeviceBook, Pairing, PairingError
 from .config import Config, DurationMs
 from .connection import DeviceConnection
 from .fire import Fire
 from .game import GameSound
+from .keys import Keys, register_key_actions
 from .mixer import Mixer, Save
 from .network import LocalOnly
 from .obs.base import INITIAL_OBS_STATE, ObsAdapter
+from .pc import MEDIA, Desktop, FakeDesktop, Pc
 from .sounds import Soundboard
 from .state import StateStore
 from .stock import Stock
+from .timer import Timer
 from .transitions import TransitionSwitch
+from .view import MAX_ZOOM, View
 
 CSP = "default-src 'self'; connect-src 'self' ws:; frame-ancestors 'none'"
 
@@ -70,6 +75,42 @@ class AssignArgs(Args):
 
 class SoundArgs(Args):
     id: Annotated[str, Field(pattern=r"^[0-9a-f]{12}$")]
+
+
+Name = Annotated[str, Field(min_length=1, max_length=300)]
+Part = Annotated[float, Field(ge=0, le=1, allow_inf_nan=False)]
+
+
+class VisibleArgs(Args):
+    source: Name
+    on: bool
+    scene: Name | None = None  # the scene the device was looking at
+
+
+class FilterArgs(Args):
+    source: Name
+    filter: Name
+    on: bool
+
+
+class ZoomArgs(Args):
+    source: Name
+    zoom: Annotated[float, Field(ge=1, le=MAX_ZOOM, allow_inf_nan=False)]
+    x: Part = 0.5
+    y: Part = 0.5
+    scene: Name | None = None
+
+
+class MediaArgs(Args):
+    key: Literal[tuple(MEDIA)]
+
+
+class ShortcutArgs(Args):
+    id: Annotated[str, Field(max_length=31)]
+
+
+class TimerArgs(Args):
+    seconds: Annotated[int, Field(ge=0, le=24 * 3600)]
 
 
 class PairRequest(BaseModel):
@@ -159,6 +200,62 @@ def register_stock_actions(actions: ActionRegistry, stock: Stock) -> None:
     actions.register("stock.shown", SwitchArgs, set_shown)
 
 
+def register_studio_actions(actions: ActionRegistry, obs: ObsAdapter, store: StateStore, shots: Path) -> None:
+    async def set_preview(args: SceneArgs) -> None:
+        await obs.set_preview(args.scene)
+
+    async def take(args: NoArgs) -> None:
+        if not store.get("obs.studio"):
+            raise ActionError("studio_off")
+        await obs.take()
+
+    async def pause(args: SwitchArgs) -> None:
+        if (store.get("obs.record") or {}).get("state") not in ("on", "paused"):
+            raise ActionError("not_recording")
+        await obs.pause_recording(args.on)
+
+    async def chapter(args: NoArgs) -> None:
+        record = store.get("obs.record") or {}
+        if record.get("state") != "on":
+            raise ActionError("not_recording")
+        try:
+            await obs.add_chapter(f"Marker {record['ms'] // 60000}:{record['ms'] // 1000 % 60:02}")
+        except ActionError as error:
+            raise ActionError("no_chapters" if error.code == "obs_refused" else error.code) from None
+
+    async def screenshot(args: NoArgs) -> None:
+        scene = store.get("obs.scene")
+        if store.get("obs.status") != "connected" or scene is None:
+            raise ActionError("obs_offline")
+        try:
+            shots.mkdir(parents=True, exist_ok=True)
+        except OSError:
+            raise ActionError("not_saved") from None
+        await obs.screenshot(scene, (shots / f"{datetime.now():%Y-%m-%d %H-%M-%S-%f}.png").resolve())
+
+    actions.register("studio.set", SwitchArgs, lambda args: obs.set_studio(args.on))
+    actions.register("studio.preview", SceneArgs, set_preview)
+    actions.register("studio.take", NoArgs, take)
+    actions.register("record.pause", SwitchArgs, pause)
+    actions.register("record.chapter", NoArgs, chapter)
+    actions.register("screen.shot", NoArgs, screenshot)
+    actions.register("camera.set", SwitchArgs, lambda args: obs.set_virtual_camera(args.on))
+
+
+def register_view_actions(actions: ActionRegistry, view: View) -> None:
+    actions.register("source.visible", VisibleArgs, lambda a: view.set_visible(a.source, a.on, a.scene))
+    actions.register("filter.set", FilterArgs, lambda a: view.set_filter(a.source, a.filter, a.on))
+    actions.register("zoom.aim", ZoomArgs, lambda a: view.aim(a.source, a.zoom, a.x, a.y, a.scene))
+
+
+def register_pc_actions(actions: ActionRegistry, pc: Pc, timer: Timer) -> None:
+    actions.register("media.press", MediaArgs, lambda a: pc.media(a.key))
+    actions.register("shortcut.run", ShortcutArgs, lambda a: pc.shortcut(a.id))
+    actions.register("timer.start", TimerArgs, lambda a: timer.start(a.seconds))
+    actions.register("timer.pause", SwitchArgs, lambda a: timer.pause(a.on))
+    actions.register("timer.stop", NoArgs, lambda a: timer.stop())
+
+
 def create_app(
     config: Config,
     obs: ObsAdapter,
@@ -171,6 +268,8 @@ def create_app(
     sounds_dir: Path = Path("sounds"),
     effects_dir: Path = Path("effects"),
     data_dir: Path = Path("data"),
+    shots_dir: Path = Path("screenshots"),
+    desktop: Desktop | None = None,
 ) -> FastAPI:
     store = StateStore({
         "deck": {"fake": fake, "build": hashlib.sha256((client_dir / "index.html").read_bytes()).hexdigest()[:12], "durations_ms": config.transitions.durations_ms},
@@ -179,6 +278,9 @@ def create_app(
         "audio": {"apps": [], "inputs": []},
         "sounds": {"available": False, "list": [], "playing": [], "heard": None},
         "bits": {"fire": None, "stock": None},
+        "view": {"items": [], "filters": [], "zooms": {}},
+        "keys": {"pages": [], "running": [], "shortcuts": [], "problem": None},
+        "pc": {"stats": None, "timer": None},
     })
     mixer = Mixer(config.channels, obs, audio, store.patch, save_channel)
     game = None
@@ -212,6 +314,20 @@ def create_app(
         stock = Stock(data_dir / "share_price.json", effects_dir / "share_crash.wav", config.stock.source, obs, sounds, store.patch)
         register_stock_actions(actions, stock)
 
+    # The deck's own machinery is not the user's to switch. Sound comes from the volume page.
+    own = {f"{config.sounds.source} pads", config.sounds.source, config.fire.scene, config.stock.source}
+    mic = [channel.target for channel in config.channels if channel.id == "mic" and channel.kind == "obs" and channel.target]
+    view = View(data_dir / "zoom.json", own, mic, obs, store.patch)
+    register_studio_actions(actions, obs, store, shots_dir)
+    register_view_actions(actions, view)
+    pc = Pc(config.shortcuts, desktop or FakeDesktop(), obs, store.patch)
+    timer = Timer(store.patch)
+    register_pc_actions(actions, pc, timer)
+    keys = Keys(data_dir / "keys.json", actions, store.patch, lambda: (store.get("obs.scene"), store.get("obs.preview")))
+    keys.shortcuts = pc.list()
+    store.patch(keys.view())
+    register_key_actions(actions, keys)
+
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         def on_audio(snapshot):
@@ -220,6 +336,7 @@ def create_app(
                 game.on_audio(snapshot)
 
         def on_obs(changes):
+            changes = view.on_obs(changes)
             transitions.on_obs(changes)
             if sounds:
                 changes = sounds.on_obs(changes)
@@ -231,12 +348,14 @@ def create_app(
             if game:
                 game.on_obs(changes)
 
-        helpers = [asyncio.create_task(part.run()) for part in (game, sounds, fire, stock) if part]
+        helpers = [asyncio.create_task(part.run()) for part in (game, sounds, fire, stock, view, pc, timer) if part]
         await audio.start(on_audio)
         await obs.start(on_obs)
         yield
         for helper in helpers:
             helper.cancel()
+        keys.close()
+        await view.close()
         await obs.stop()
         await audio.stop()
 

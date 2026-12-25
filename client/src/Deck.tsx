@@ -3,14 +3,18 @@ import type { Connection, Snapshot } from "./connection.ts";
 import { explain } from "./errors.ts";
 import { Mixer } from "./Mixer.tsx";
 import { Bits } from "./Bits.tsx";
+import { Camera } from "./Camera.tsx";
+import { clockText } from "./hold.ts";
+import { Keys } from "./Keys.tsx";
 import { ShowBar } from "./ShowBar.tsx";
 import { SoundControls, Sounds } from "./Sounds.tsx";
 import type { DeckState } from "./state.ts";
+import { Tools } from "./Tools.tsx";
 import { Transitions } from "./Transitions.tsx";
 
 const FAILURE_SHOWN_MS = 3000;
 const PAGE_KEY = "deck-page";
-const PAGES = ["Scenes", "Volume", "Sounds", "Bits"] as const;
+const PAGES = ["Scenes", "Volume", "Sounds", "Keys", "Camera", "Bits", "Tools"] as const;
 type Page = (typeof PAGES)[number];
 
 interface Failure {
@@ -70,6 +74,7 @@ export function Deck({ connection, snapshot }: { connection: Connection; snapsho
   const state = synced?.state;
   const obs = state?.obs;
   const usable = online && obs?.status === "connected";
+  const studio = usable && obs.studio === true;
 
   return (
     <div className="deck">
@@ -79,6 +84,9 @@ export function Deck({ connection, snapshot }: { connection: Connection; snapsho
           <span className={`link${obs.stream.dropping ? " bad" : ""}`}>
             {obs.stream.dropping ? "Dropping frames: " : "Dropped frames: "}{obs.stream.dropped}
           </span>
+        )}
+        {online && state?.pc.timer && (
+          <span className={`link${state.pc.timer.state === "done" ? " bad" : ""}`}>{state.pc.timer.state === "done" ? "Time's up" : clockText(state.pc.timer.ms)}</span>
         )}
         {state?.deck.fake && <span className="link">Fake OBS</span>}
         <span className={`link${usable ? "" : " bad"}`}>{usable ? "OBS connected" : "OBS not connected"}</span>
@@ -95,17 +103,18 @@ export function Deck({ connection, snapshot }: { connection: Connection; snapsho
             <div className={`scenes${obs.scenes.length <= 6 ? " few" : obs.scenes.length > 12 ? " many" : ""}${usable ? "" : " dim"}`} style={{ "--columns": columnsFor(obs.scenes.length) } as CSSProperties}>
               {obs.scenes.map((scene) => {
                 const live = usable && scene === obs.scene;
+                const next = studio && !live && scene === obs.preview;
                 const key = `scene:${scene}`;
                 return (
                   <button
                     key={scene}
-                    className={`scene${live ? " live" : ""}${mark(key)}`}
+                    className={`scene${live ? " live" : next ? " next" : ""}${mark(key)}`}
                     aria-pressed={live}
                     disabled={!usable}
-                    onClick={() => tap(key, "scene.switch", { scene })}
+                    onClick={() => tap(key, studio ? "studio.preview" : "scene.switch", { scene })}
                   >
                     <span className="name">{scene}</span>
-                    <span className="note">{mark(key) === " failed" ? "Didn't switch" : live ? "▶ On screen" : ""}</span>
+                    <span className="note">{mark(key) === " failed" ? "Didn't switch" : live ? "▶ On screen" : next ? "Ready to take" : ""}</span>
                   </button>
                 );
               })}
@@ -117,6 +126,9 @@ export function Deck({ connection, snapshot }: { connection: Connection; snapsho
         <section className="stage" aria-label={page}>
           {state && page === "Volume" && <Mixer connection={connection} state={state} online={online} taps={{ tap, mark, fail }} />}
           {state && page === "Sounds" && <Sounds connection={connection} state={state} online={online} taps={{ tap, mark, fail }} />}
+          {state && page === "Keys" && <Keys state={state} online={online} taps={{ tap, mark, fail }} />}
+          {state && page === "Camera" && <Camera connection={connection} state={state} online={online} taps={{ tap, mark, fail }} />}
+          {state && page === "Tools" && <Tools state={state} online={online} taps={{ tap, mark, fail }} />}
           {state && page === "Bits" && <Bits state={state} online={online} taps={{ tap, mark, fail }} />}
           {!online && <Trouble online={online} />}
         </section>
@@ -125,13 +137,18 @@ export function Deck({ connection, snapshot }: { connection: Connection; snapsho
       <ShowBar state={state} online={online} taps={{ tap, mark, fail }} />
 
       <footer className="dock">
-        <div className="choice" role="group" aria-label="Page">
+        <div className="choice pages" role="group" aria-label="Page">
           {PAGES.map((name) => (
             <button key={name} className={`chip tab${page === name ? " chosen" : ""}`} aria-pressed={page === name} onClick={() => setPage(name)}>
               {name}
             </button>
           ))}
         </div>
+        {page === "Scenes" && studio && (
+          <button className={`chip main take${mark("take")}`} disabled={obs.preview === null || obs.preview === obs.scene} onClick={() => tap("take", "studio.take", {})}>
+            TAKE{obs.preview !== null && obs.preview !== obs.scene ? `: ${obs.preview}` : ""}
+          </button>
+        )}
         {page === "Sounds" && state && <SoundControls state={state} online={online} taps={{ tap, mark, fail }} />}
         {page === "Scenes" && state && <Transitions state={state} usable={usable} taps={{ tap, mark, fail }} />}
       </footer>

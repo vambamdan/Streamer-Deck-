@@ -29,7 +29,7 @@ async def until(store, **expected):
 
 @asynccontextmanager
 async def running(server, password=PASSWORD):
-    store = StateStore({"obs": INITIAL_OBS_STATE | {"inputs": {}}})
+    store = StateStore({"obs": INITIAL_OBS_STATE | {"inputs": {}, "layout": 0, "scene_ids": {}, "collection": None}})
     adapter = RealObs(server.port, password, retry_delays=(0.05,))
     await adapter.start(store.patch)
     try:
@@ -61,6 +61,8 @@ async def test_reads_everything_on_connect(server):
     async with running(server) as (_, store):
         await until(store, status="connected")
         assert store.snapshot()["state"]["obs"] == {
+            "studio": False, "preview": None, "camera": False, "layout": 1,
+            "scene_ids": {s: f"id of {s}" for s in ("Facecam", "Gameplay", "BRB")}, "collection": "Main",
             "status": "connected",
             "scenes": ["Facecam", "Gameplay", "BRB"],
             "scene": "Facecam",
@@ -390,9 +392,48 @@ async def test_animations_run_frame_by_frame_and_failures_are_noticed(server):
         assert await adapter.canvas() == (1920, 1080, 60)
         server.items["Facecam"] = [{"sourceName": "Fire effect", "sceneItemId": 9, "sceneItemEnabled": True,
                                     "sceneItemTransform": {"sourceWidth": 1920.0, "sourceHeight": 1080.0}}]
-        assert await adapter.scene_items("Facecam") == {"Fire effect": {"id": 9, "visible": True, "width": 1920, "height": 1080}}
+        items = await adapter.scene_items("Facecam")
+        assert {name: {k: v for k, v in item.items() if k not in ("transform", "source")} for name, item in items.items()} == {"Fire effect": {"id": 9, "visible": True, "width": 1920, "height": 1080}}
         await adapter.run_frames([Step.wait(1), Step.show("Facecam", 9, False)])
         assert [r["requestType"] for r in server.animations[0]] == ["Sleep", "SetSceneItemEnabled"]
         server.ready = False
         with pytest.raises(ActionError, match="obs_refused"):
             await adapter.run_frames([Step.wait(1)])
+
+
+@scenario
+async def test_studio_mode_filters_and_the_virtual_camera(server):
+    async with running(server) as (adapter, store):
+        await until(store, status="connected", studio=False, preview=None, camera=False)
+        layout = store.get("obs.layout")
+        await adapter.set_studio(True)
+        await until(store, studio=True, preview="Facecam")
+        await adapter.set_preview("BRB")
+        await until(store, preview="BRB")
+        await adapter.take()
+        await until(store, scene="BRB")
+        await adapter.set_virtual_camera(True)
+        await until(store, camera=True)
+        assert await adapter.filters("Mic/Aux") == [{"name": "Gate", "on": True}]
+        await adapter.set_filter("Mic/Aux", "Gate", False)
+        assert await adapter.filters("Mic/Aux") == [{"name": "Gate", "on": False}]
+        assert store.get("obs.layout") > layout
+        assert await adapter.stats() == {"fps": 60.0, "cpu": 1.5, "disk_gb": 2.0}
+
+
+@scenario
+async def test_obs_without_a_virtual_camera_still_connects(server):
+    server.camera = None
+    async with running(server) as (_, store):
+        await until(store, status="connected", camera=None)
+
+
+@scenario
+async def test_two_copies_of_a_source_are_told_apart(server):
+    async with running(server) as (adapter, store):
+        await until(store, status="connected")
+        item = lambda id: {"sourceName": "Camera", "sceneItemId": id, "sceneItemEnabled": True,
+                           "sceneItemTransform": {"sourceWidth": 640.0, "sourceHeight": 480.0}}
+        server.items["Facecam"] = [item(1), item(2)]
+        items = await adapter.scene_items("Facecam")
+        assert {name: (i["id"], i["source"]) for name, i in items.items()} == {"Camera": (2, "Camera"), "Camera (2)": (1, "Camera")}

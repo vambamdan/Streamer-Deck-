@@ -39,6 +39,11 @@ export interface DeckState {
     stream: (Output & { dropped: number; dropping: boolean }) | null;
     record: Output | null;
     replay: { state: "unavailable" | "off" | "on"; saves: number } | null;
+    /** Studio mode, and the scene that waits in its preview. */
+    studio: boolean | null;
+    preview: string | null;
+    /** The virtual camera, or null when OBS has none. */
+    camera: boolean | null;
   };
   /** Keyed by channel id, in display order. */
   channels: Record<string, Channel>;
@@ -58,6 +63,57 @@ export interface DeckState {
     fire: "ready" | "running" | null;
     stock: { price: number; deaths: number; shown: boolean; undo: boolean } | null;
   };
+  /** The sources in the scene on screen. */
+  view: {
+    items: { name: string; visible: boolean; zoomable: boolean }[];
+    filters: { source: string; name: string; on: boolean }[];
+    /** Only the sources that are zoomed in, by name. */
+    zooms: Record<string, Aim>;
+  };
+  keys: {
+    pages: KeyPage[];
+    /** The ids of keys that are still working through their steps. */
+    running: string[];
+    /** What config.yaml on the PC lets a key open or type. */
+    shortcuts: { id: string; name: string }[];
+    /** The last step that failed; `n` goes up each time. */
+    problem: { key: string; error: string; n: number } | null;
+  };
+  pc: {
+    stats: { cpu: number; ram: number; fps: number | null; obs_cpu: number | null; disk_gb: number | null } | null;
+    timer: { kind: "down" | "up"; state: "running" | "paused" | "done"; ms: number } | null;
+  };
+}
+
+/** Which part of a source's picture is shown: x and y run from 0 (left, top) to 1. */
+export interface Aim {
+  zoom: number;
+  x: number;
+  y: number;
+}
+
+export type Gesture = "tap" | "double" | "hold";
+export interface KeyStep {
+  action: string;
+  args: Record<string, string | number | boolean | null>;
+  /** Pause before this step. */
+  wait_ms: number;
+}
+export interface Press {
+  order: "all" | "random" | "turns";
+  steps: KeyStep[];
+}
+export type KeyColor = "plain" | "gold" | "red" | "green" | "blue" | "purple";
+export interface DeckKey extends Record<Gesture, Press | null> {
+  id: string | null;
+  name: string;
+  icon: string;
+  color: KeyColor;
+}
+export interface KeyPage {
+  id: string;
+  name: string;
+  keys: DeckKey[];
 }
 
 export interface Synced {

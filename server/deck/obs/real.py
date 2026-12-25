@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+from pathlib import Path
 from typing import Any
 
 import simpleobsws
@@ -15,7 +16,8 @@ log = logging.getLogger(__name__)
 # Its debug messages include the login exchange.
 logging.getLogger("simpleobsws").setLevel(logging.WARNING)
 
-EVENTS = 1 | 2 | 4 | 8 | 16 | 64  # General, Config, Scenes, Inputs, Transitions, Outputs
+# General, Config, Scenes, Inputs, Transitions, Filters, Outputs, SceneItems, Ui
+EVENTS = 1 | 2 | 4 | 8 | 16 | 32 | 64 | 128 | 1024
 AUTH_FAILED_CLOSE_CODE = 4009
 RETRY_DELAYS = (1, 2, 3, 5)
 LOGIN_TIMEOUT = 5
@@ -23,6 +25,7 @@ REQUEST_TIMEOUT = 3
 ANIMATION_TIMEOUT = 12
 CHECK_OUTPUTS_EVERY = 1.0
 ALREADY_RUNNING, NOT_RUNNING = 500, 501
+ALREADY_PAUSED, NOT_PAUSED = 502, 503
 PLAYING_STATES = {f"OBS_MEDIA_STATE_{state}" for state in ("PLAYING", "OPENING", "BUFFERING")}
 MATCH_BY_PROGRAM = 2  # OBS then finds the program again after a restart, whatever its window title
 
@@ -36,6 +39,13 @@ REFRESH_ON = {
     "InputCreated",
     "InputRemoved",
     "InputNameChanged",
+}
+
+# The sources on screen, or their filters, may look different after these.
+LAYOUT_EVENTS = {
+    "SceneItemCreated", "SceneItemRemoved", "SceneItemListReindexed", "SceneItemEnableStateChanged",
+    "SourceFilterCreated", "SourceFilterRemoved", "SourceFilterListReindexed", "SourceFilterNameChanged",
+    "SourceFilterEnableStateChanged",
 }
 
 
@@ -53,6 +63,7 @@ class RealObs:
         self._supervisor: asyncio.Task | None = None
         self._refresh_wanted = asyncio.Event()
         self._scene_changes = 0
+        self._layout = 0
         self._inputs: dict[str, dict[str, Any]] = {}
         self._input_news: dict[str, dict[str, Any]] = {}  # events since the last full read began
         self._outputs = Outputs()
@@ -107,10 +118,55 @@ class RealObs:
 
     async def scene_items(self, scene: str) -> dict[str, dict[str, Any]]:
         items = (await self._command("GetSceneItemList", {"sceneName": scene}))["sceneItems"]
-        return {item["sourceName"]: {
-            "id": item["sceneItemId"], "visible": item["sceneItemEnabled"],
-            "width": item["sceneItemTransform"]["sourceWidth"], "height": item["sceneItemTransform"]["sourceHeight"],
-        } for item in items}
+        found: dict[str, dict[str, Any]] = {}
+        for item in reversed(items):  # OBS starts at the bottom
+            source = name = item["sourceName"]
+            copy = 2
+            while name in found:
+                name, copy = f"{source} ({copy})", copy + 1
+            found[name] = {
+                "source": source, "id": item["sceneItemId"], "visible": item["sceneItemEnabled"],
+                "width": item["sceneItemTransform"]["sourceWidth"], "height": item["sceneItemTransform"]["sourceHeight"],
+                "transform": item["sceneItemTransform"],
+            }
+        return found
+
+    async def set_item_visible(self, scene: str, item: int, visible: bool) -> None:
+        step = Step.show(scene, item, visible)
+        await self._command(step.request, step.data)
+
+    async def filters(self, source: str) -> list[dict[str, Any]]:
+        found = (await self._command("GetSourceFilterList", {"sourceName": source}))["filters"]
+        return [{"name": f["filterName"], "on": f["filterEnabled"]} for f in found]
+
+    async def set_filter(self, source: str, name: str, on: bool) -> None:
+        await self._command("SetSourceFilterEnabled", {"sourceName": source, "filterName": name, "filterEnabled": on})
+
+    async def set_studio(self, on: bool) -> None:
+        await self._command("SetStudioModeEnabled", {"studioModeEnabled": on})
+
+    async def set_preview(self, scene: str) -> None:
+        await self._command("SetCurrentPreviewScene", {"sceneName": scene})
+
+    async def take(self) -> None:
+        await self._command("TriggerStudioModeTransition")
+
+    async def screenshot(self, source: str, file: Path) -> None:
+        await self._command("SaveSourceScreenshot", {
+            "sourceName": source, "imageFormat": "png", "imageFilePath": str(file)})
+
+    async def pause_recording(self, on: bool) -> None:
+        await self._command("PauseRecord" if on else "ResumeRecord", fine=ALREADY_PAUSED if on else NOT_PAUSED)
+
+    async def add_chapter(self, name: str) -> None:
+        await self._command("CreateRecordChapter", {"chapterName": name})
+
+    async def set_virtual_camera(self, on: bool) -> None:
+        await self._command("StartVirtualCam" if on else "StopVirtualCam", fine=ALREADY_RUNNING if on else NOT_RUNNING)
+
+    async def stats(self) -> dict[str, float]:
+        found = await self._command("GetStats")
+        return {"fps": found["activeFps"], "cpu": found["cpuUsage"], "disk_gb": found["availableDiskSpace"] / 1024}
 
     async def run_frames(self, steps: list[Step]) -> None:
         await self._batch(steps, simpleobsws.RequestBatchExecutionType.SerialFrame, ANIMATION_TIMEOUT)
@@ -272,6 +328,8 @@ class RealObs:
             # The highest index is the top of the list in OBS.
             "obs.scenes": [s["sceneName"] for s in sorted(scenes["scenes"], key=lambda s: -s["sceneIndex"])],
             "obs.scene": scenes["currentProgramSceneName"],
+            "obs.scene_ids": {s["sceneName"]: s["sceneUuid"] for s in scenes["scenes"]},
+            "obs.collection": (await get("GetSceneCollectionList"))["currentSceneCollectionName"],
             "obs.transitions": [
                 {"name": t["transitionName"], "fixed": t["transitionFixed"],
                  "cut": t["transitionKind"] == "cut_transition"} for t in transitions["transitions"]
@@ -279,6 +337,13 @@ class RealObs:
             "obs.transition": current["transitionName"],
             "obs.duration_ms": current["transitionDuration"],
         }
+        changes["obs.studio"] = (await get("GetStudioModeEnabled"))["studioModeEnabled"]
+        changes["obs.preview"] = (await get("GetCurrentPreviewScene"))["currentPreviewSceneName"] if changes["obs.studio"] else None
+        # OBS refuses this one when no virtual camera is installed.
+        camera = await client.call(simpleobsws.Request("GetVirtualCamStatus"), timeout=REQUEST_TIMEOUT)
+        changes["obs.camera"] = camera.responseData["outputActive"] if camera.ok() else None
+        self._layout += 1
+        changes["obs.layout"] = self._layout
         inputs = await self._read_inputs(client, [i["inputName"] for i in (await get("GetInputList"))["inputs"]])
         # Anything an event told us while we were asking is newer than the answers.
         self._inputs = {name: values | self._input_news.get(name, {}) for name, values in inputs.items()}
@@ -332,6 +397,16 @@ class RealObs:
             self._input_changed(data["inputName"], mul=data["inputVolumeMul"])
         elif event == "InputMuteStateChanged":
             self._input_changed(data["inputName"], muted=data["inputMuted"])
+        elif event == "CurrentPreviewSceneChanged":
+            self._publish({"obs.preview": data["sceneName"]})
+        elif event == "StudioModeStateChanged":
+            self._publish({"obs.studio": data["studioModeEnabled"]} | ({} if data["studioModeEnabled"] else {"obs.preview": None}))
+            self._refresh_wanted.set()  # it does not say which scene is in the preview
+        elif event == "VirtualcamStateChanged":
+            self._publish({"obs.camera": data["outputActive"]})
+        elif event in LAYOUT_EVENTS:
+            self._layout += 1
+            self._publish({"obs.layout": self._layout})
         elif self._outputs.on_event(event, data or {}):
             if self._client:
                 self._publish(self._outputs.view())

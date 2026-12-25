@@ -74,6 +74,7 @@ class Fire:
         self._connected = False
         self._scenes: list[str] = []
         self._scene: str | None = None
+        self._studio = False
         self._running: asyncio.Task | None = None
         self._tidy = asyncio.Event()
 
@@ -84,6 +85,7 @@ class Fire:
             self._connected = changes["obs.status"] == "connected"
         if "obs.scene" in changes:
             self._scene = changes["obs.scene"]
+        self._studio = changes.get("obs.studio", self._studio) is True
         if "obs.scenes" in changes:
             self._scenes = changes["obs.scenes"]
             changes = changes | {"obs.scenes": [s for s in self._scenes if s != self._config.scene]}
@@ -118,6 +120,8 @@ class Fire:
             scene = self._scene
             if not self._connected or scene is None:
                 raise ActionError("obs_offline")
+            if self._studio:  # viewers then see a copy of the scene, which the overlay never reaches
+                raise ActionError("studio_on")
             overlay = (await self._obs.scene_items(scene)).get(self._config.scene)
             parts = await self._obs.scene_items(self._config.scene) if overlay else {}
             camera, stamp = parts.get(self._config.camera), parts.get(self._config.stamp)

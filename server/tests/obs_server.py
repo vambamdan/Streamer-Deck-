@@ -29,6 +29,7 @@ class ObsServer:
         self.animations = []
         self.media = {}
         self.pages = []
+        self.studio, self.preview, self.camera, self.gate = False, None, False, True
         self.monitor = "OBS_MONITORING_TYPE_NONE"
         self.silent_inputs = ["Display Capture"]  # inputs without sound
         self.stream = {"outputActive": False, "outputReconnecting": False, "outputDuration": 0,
@@ -114,7 +115,7 @@ class ObsServer:
         match kind:
             case "GetSceneList":
                 last = len(self.scenes) - 1
-                scenes = [{"sceneName": s, "sceneIndex": last - i} for i, s in enumerate(self.scenes)]
+                scenes = [{"sceneName": s, "sceneUuid": f"id of {s}", "sceneIndex": last - i} for i, s in enumerate(self.scenes)]
                 return 100, {"currentProgramSceneName": self.scene, "scenes": scenes[::-1]}
             case "GetSceneTransitionList":
                 return 100, {"transitions": [
@@ -154,6 +155,32 @@ class ObsServer:
                 if not self.replay:
                     return 501, None
                 await self.event("ReplayBufferSaved", savedReplayPath="C:/private/replay.mkv")
+            case "GetSceneCollectionList":
+                return 100, {"currentSceneCollectionName": "Main", "sceneCollections": ["Main"]}
+            case "GetStudioModeEnabled":
+                return 100, {"studioModeEnabled": self.studio}
+            case "GetCurrentPreviewScene":
+                return (100, {"currentPreviewSceneName": self.preview}) if self.studio else (506, None)
+            case "SetStudioModeEnabled":
+                self.studio, self.preview = data["studioModeEnabled"], self.scene
+                await self.event("StudioModeStateChanged", studioModeEnabled=self.studio)
+            case "SetCurrentPreviewScene":
+                self.preview = data["sceneName"]
+                await self.event("CurrentPreviewSceneChanged", sceneName=self.preview)
+            case "TriggerStudioModeTransition":
+                await self.change_scene(self.preview)
+            case "GetVirtualCamStatus":
+                return (604, None) if self.camera is None else (100, {"outputActive": self.camera})
+            case "StartVirtualCam":
+                self.camera = True
+                await self.event("VirtualcamStateChanged", outputActive=True, outputState="OBS_WEBSOCKET_OUTPUT_STARTED")
+            case "GetSourceFilterList":
+                return 100, {"filters": [{"filterName": "Gate", "filterEnabled": self.gate, "filterIndex": 0}]}
+            case "SetSourceFilterEnabled":
+                self.gate = data["filterEnabled"]
+                await self.event("SourceFilterEnableStateChanged", sourceName=data["sourceName"], filterName="Gate", filterEnabled=self.gate)
+            case "GetStats":
+                return 100, {"activeFps": 60.0, "cpuUsage": 1.5, "availableDiskSpace": 2048.0}
             case "GetVideoSettings":
                 return 100, {"baseWidth": 1920, "baseHeight": 1080, "fpsNumerator": 60, "fpsDenominator": 1}
             case "GetSceneItemList":

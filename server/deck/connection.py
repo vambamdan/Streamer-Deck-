@@ -117,10 +117,10 @@ class DeviceConnection:
     def _start_action(self, message: dict[str, Any], lateness: float) -> None:
         """Runs an action without holding up the others, so a stuck app never delays a mic mute.
 
-        Actions of the same kind on the same channel still happen in the order they were tapped.
+        Actions of the same kind on the same channel or key still happen in the order they were tapped.
         """
         args = message.get("args")
-        lane = (str(message.get("action")), str(args.get("channel")) if isinstance(args, dict) else "")
+        lane = (str(message.get("action")), str(args.get("channel", args.get("key"))) if isinstance(args, dict) else "")
         id = str(message["id"])[:40]
         if len(self._running) >= MAX_RUNNING:
             self._enqueue({"type": "result", "id": id, "ok": False, "error": "busy"})

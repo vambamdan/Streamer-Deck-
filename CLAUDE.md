@@ -14,6 +14,7 @@ Kickoff pitfall 4, answered by the user's recording on 2026-12-22: lowering an a
 On 2026-12-23 the user started and stopped a real stream from the iPad (about 10 seconds).
 Not yet confirmed on real hardware: the replay buffer (off in OBS).
 **Phase 4 (hardening): built.** The endurance test (pretend OBS, real Windows sound scanning) ran 78 of 240 minutes before the user stopped it: 5,540 taps, no errors, server memory 59.1 to 59.7 MB. A full 4 hours is not proven. Still to do: the user's own 4-hour stream.
+**Extra round (2026-12-25), asked for by the user: the zoom joystick and the features of Elgato's Stream Deck + XL. Built; tested only with the pretend OBS and the stand-in.** Comparison and what is left: `docs/STREAM_DECK_XL_FEATURES.md`.
 Home since 2026-12-23: `Desktop\DLIVE\stream deck`, started from the "Streamer Deck" desktop icon.
 V1 = phases 0-4. Finish, demonstrate and commit each phase before starting the next.
 
@@ -31,6 +32,11 @@ iPad (Safari) <-> HTTP + WebSocket <-> Python server on the PC <-> OBS (`localho
 - `stock.py` is the falling share price. The count is kept in `data/share_price.json`. OBS draws `overlays/share_price.html` in the browser source `Share price` and gets the numbers through OBS's own browser events (no lists: OBS drops them).
 - `fire.py` is the Fire button. It animates only the OBS scene `Fire effect` (its own copy of the camera plus the stamp), which sits hidden on top of every scene; the user's layout is never moved. OBS plays the whole animation as one frame-by-frame batch ending with the overlay hidden. That scene is left out of the scene list. Files are in `effects/`.
 - `game.py` points the OBS source named in `game.source` at the running game (any Steam game with sound, or one in `game.programs`). Muting that source silences every game on stream only. The strip shows the game OBS confirmed.
+- `view.py` is the Camera page: sources, filters and zoom. Zoom changes only a source's crop and scale, so its frame stays put (scenes by id, so renaming is safe); the original goes to `data/zoom.json` before the first change and is put back on reset, deck stop, and reconnect.
+- In studio mode OBS shows viewers a copy of the scene, so `source.visible`, `zoom.aim` and `fire.play` are refused (`studio_on`).
+- `keys.py` holds the user's keys (`data/keys.json`). A key runs whitelisted actions through the normal checks (`ALLOWED`); never add going live, ending the stream or stopping a recording. A stopped or failed key still runs its remaining mutes. After a scene step it waits until OBS confirms the scene.
+- `pc.py`: media keys, shortcuts and PC load. What a shortcut opens or types is only in `config.yaml`; devices see its id and name. `timer.py` is the timer.
+- Fake mode keeps its data in `data/fake` and presses no real keys.
 - The mic button on every page controls the channel with id `mic`.
 - Starting or stopping the stream and stopping a recording need a one-second hold. A press must begin on the button it triggers.
 - `logs.py` writes `data/logs/deck.log` (fake mode: `deck-fake.log`; 6 files of 1 MB at most) from its own thread. Never log the password, tokens, pairing codes or what an action contained.
@@ -56,7 +62,7 @@ iPad (Safari) <-> HTTP + WebSocket <-> Python server on the PC <-> OBS (`localho
 
 - Device sends `hello` (with token), `ping`, `sync`, `action`. Each carries `t`, the device's clock, so taps delayed by a Wi-Fi dropout are refused (`too_late`).
 - Server sends `state` (full), `patch` (`rev` + 1 each time; a gap triggers `sync`), `result`, `pong`.
-- Actions are registered in `server/deck/app.py`: `scene.switch`, `transition.set`, `transition.duration`, `volume.set`, `volume.mute`, `channel.assign`, `stream.set`, `record.set`, `replay.start`, `replay.save`, `sound.play`, `sound.stop`, `sound.heard`, `fire.play`, `stock.died`, `stock.undo`, `stock.reset`, `stock.shown`, `transition.enabled`.
+- Actions are registered in `server/deck/app.py`: `scene.switch`, `transition.set`, `transition.duration`, `volume.set`, `volume.mute`, `channel.assign`, `stream.set`, `record.set`, `replay.start`, `replay.save`, `sound.play`, `sound.stop`, `sound.heard`, `fire.play`, `stock.died`, `stock.undo`, `stock.reset`, `stock.shown`, `transition.enabled`, `source.visible`, `filter.set`, `zoom.aim`, `studio.set`, `studio.preview`, `studio.take`, `record.pause`, `record.chapter`, `screen.shot`, `camera.set`, `media.press`, `shortcut.run`, `timer.start`, `timer.pause`, `timer.stop`, `key.press`, `key.save`, `key.delete`, `key.move`, `page.save`, `page.delete`.
 - Different actions run at the same time; the same action on the same channel keeps its order.
 - Close codes: 4400 bad message, 4401 not paired.
 

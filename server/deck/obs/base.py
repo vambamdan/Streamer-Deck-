@@ -18,6 +18,9 @@ INITIAL_OBS_STATE: dict[str, Any] = {
     "stream": None,
     "record": None,
     "replay": None,
+    "studio": None,  # whether studio mode is on
+    "preview": None,  # the scene waiting in studio mode
+    "camera": None,  # whether the virtual camera runs; None when OBS has none
 }
 
 # What to show while OBS is gone: nothing, rather than an old "live" or "recording".
@@ -46,6 +49,10 @@ class Step:
     def move(scene: str, item: int, x: float, y: float, scale: float) -> "Step":
         return Step("SetSceneItemTransform", {"sceneName": scene, "sceneItemId": item, "sceneItemTransform": {
             "positionX": x, "positionY": y, "scaleX": scale, "scaleY": scale}})
+
+    @staticmethod
+    def transform(scene_id: str, item: int, values: dict[str, Any]) -> "Step":
+        return Step("SetSceneItemTransform", {"sceneUuid": scene_id, "sceneItemId": item, "sceneItemTransform": values})
 
     @staticmethod
     def load(source: str, file: str | None) -> "Step":
@@ -87,6 +94,9 @@ class ObsAdapter(Protocol):
         "ms": how long it has been running,
         "problem": None, "not_started" or "ended" (it stopped without being asked to),
         "dropped": frames lost since the start, "dropping": whether frames are being lost now (stream only)}
+    obs.layout: a new number whenever sources or filters may have changed (never sent to devices)
+    obs.scene_ids: {scene name: an id that survives renaming}, and obs.collection: the scene collection's name
+        (neither is sent to devices)
     obs.replay: None when unknown, or {"state": "unavailable", "off" or "on", "saves": how many were saved}
     """
 
@@ -106,7 +116,27 @@ class ObsAdapter(Protocol):
         """Width, height and frames per second."""
         ...
     async def scene_items(self, scene: str) -> dict[str, dict[str, Any]]:
-        """By source name: {"id", "visible", "width", "height"}, with the source's own size."""
+        """From top to bottom, by source name: {"id", "source", "visible", "width", "height", "transform"}.
+
+        Width and height are the source's own size. A second copy of a source is listed as "name (2)".
+        """
+        ...
+    async def set_item_visible(self, scene: str, item: int, visible: bool) -> None: ...
+    async def filters(self, source: str) -> list[dict[str, Any]]:
+        """[{"name", "on"}], in OBS's order."""
+        ...
+    async def set_filter(self, source: str, name: str, on: bool) -> None: ...
+    async def set_studio(self, on: bool) -> None: ...
+    async def set_preview(self, scene: str) -> None: ...
+    async def take(self) -> None:
+        """Puts the preview on screen, with the current transition."""
+        ...
+    async def screenshot(self, source: str, file: Path) -> None: ...
+    async def pause_recording(self, on: bool) -> None: ...
+    async def add_chapter(self, name: str) -> None: ...
+    async def set_virtual_camera(self, on: bool) -> None: ...
+    async def stats(self) -> dict[str, float]:
+        """{"fps", "cpu": percent used by OBS, "disk_gb": free space for recordings}."""
         ...
     async def run_frames(self, steps: list[Step]) -> None: ...
     async def run_steps(self, steps: list[Step]) -> None:

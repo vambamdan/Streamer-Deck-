@@ -25,13 +25,16 @@ class ActionRegistry:
     def register(self, name: str, args: type[Args], handler: Callable[[Any], Awaitable[None]]) -> None:
         self._actions[name] = (args, handler)
 
-    async def run(self, name: Any, args: Any) -> None:
+    def check(self, name: Any, args: Any) -> tuple[Args, Callable[[Any], Awaitable[None]]]:
         entry = self._actions.get(name) if isinstance(name, str) else None
         if entry is None:
             raise ActionError("unknown_action")
         model, handler = entry
         try:
-            parsed = model.model_validate(args)
+            return model.model_validate(args), handler
         except ValidationError:
             raise ActionError("bad_arguments") from None
+
+    async def run(self, name: Any, args: Any) -> None:
+        parsed, handler = self.check(name, args)
         await handler(parsed)

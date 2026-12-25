@@ -1,7 +1,7 @@
 # Streamer Deck
 
 Turns an iPad into a control deck for OBS scenes, volume, recording and streaming over home Wi-Fi.
-Macros come in a later phase; see `STREAMER_DECK_KICKOFF.md`.
+How it compares with Elgato's largest deck: `docs/STREAM_DECK_XL_FEATURES.md`.
 
 ## First-time setup on the PC
 
@@ -79,6 +79,29 @@ If the zoom misses your face, change `focus` under `fire` in `config.yaml` and r
 
 I DIED on the Bits page makes the REGDAWG share price fall. It shows for eight seconds, or all the time with "Always on screen". The count survives a restart of the deck; hold "Hold to reset" for a new day.
 Move or resize it in OBS like any other source.
+
+## Camera page: zoom, sources and filters
+
+- Choose what to zoom at the top. Drag the slider or tap 1.5×, 2× or 3×, then push the stick to look around. **Reset** puts everything back.
+- The source keeps its place and size in your scene; viewers see a smaller part of its picture, larger.
+- The zoom belongs to the scene it was made in. It is undone when the deck or OBS restarts.
+- In studio mode, zooming, hiding sources and the Fire button are off: OBS shows viewers a copy of the scene, so they would not see it.
+- The switches show or hide sources in the scene on screen, and turn filters on or off.
+
+## Keys page: your own buttons
+
+1. Tap **Edit keys**, then the plus. Give the key a name, color and icon.
+2. Choose Tap, Double tap or Hold, and add steps. Each step can wait first.
+3. With several steps, a press can do them all, take turns, or pick one at random.
+
+Tapping a key that is still busy stops it. If a stopped or failed key still had to mute something, it does that first. Keys can't go live, end the stream or stop a recording. They are saved in `data\keys.json`.
+
+## Tools page
+
+Studio mode (tap a scene to prepare it, then **TAKE**), virtual camera, screenshots (in the `screenshots` folder), pausing and marking a recording, media keys, a timer, PC health, and shortcuts.
+Marks need the recording format **Hybrid MP4** (OBS > Settings > Output > Recording).
+Shortcuts open programs or websites, press keys or type text. For safety they are written in `config.yaml` on the PC, never on the iPad; restart the deck after a change.
+Some games ignore keys that come from another program.
 
 ## Adding a scene
 

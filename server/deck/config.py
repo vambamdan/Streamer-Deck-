@@ -72,6 +72,25 @@ class FireConfig(Section):
     focus: tuple[Part, Part] = (0.5, 0.45)
 
 
+class ShortcutConfig(Section):
+    """Something a key may do on the PC. Exactly one of open, keys and text."""
+
+    id: Annotated[str, Field(pattern=r"^[a-z][a-z0-9_-]{0,30}$")]
+    name: Annotated[str, Field(min_length=1, max_length=30)]
+    open: Annotated[str, Field(min_length=1, max_length=1000)] | None = None  # a program, file or website
+    keys: Annotated[str, Field(min_length=1, max_length=60)] | None = None  # such as ctrl+shift+m
+    text: Annotated[str, Field(min_length=1, max_length=500)] | None = None  # typed into the program in front
+
+    @model_validator(mode="after")
+    def does_one_thing(self):
+        if sum(value is not None for value in (self.open, self.keys, self.text)) != 1:
+            raise ValueError("a shortcut needs exactly one of: open, keys, text")
+        if self.keys:
+            from .pc import key_codes  # it needs this module too
+            key_codes(self.keys)
+        return self
+
+
 class Config(Section):
     server: ServerConfig = ServerConfig()
     obs: ObsConfig = ObsConfig()
@@ -80,6 +99,7 @@ class Config(Section):
     sounds: SoundsConfig = SoundsConfig()
     fire: FireConfig = FireConfig()
     stock: StockConfig = StockConfig()
+    shortcuts: Annotated[list[ShortcutConfig], Field(max_length=50)] = []
     channels: Annotated[list[ChannelConfig], Field(max_length=8)] = []
 
     @model_validator(mode="after")
@@ -87,6 +107,9 @@ class Config(Section):
         ids = [channel.id for channel in self.channels]
         if len(ids) != len(set(ids)):
             raise ValueError("two channels have the same id")
+        shortcuts = [shortcut.id for shortcut in self.shortcuts]
+        if len(shortcuts) != len(set(shortcuts)):
+            raise ValueError("two shortcuts have the same id")
         return self
 
 

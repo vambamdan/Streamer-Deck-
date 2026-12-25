@@ -1,6 +1,7 @@
 """A pretend OBS for tests and for trying the deck without the real one."""
 
 import time
+from pathlib import Path
 
 from ..actions import ActionError
 from .base import MONITOR_ON, NO_OUTPUTS, Publish, Step
@@ -24,6 +25,23 @@ class FakeObs:
         self.pages: list[dict] = []  # what browser sources were sent
         self.started: dict[str, float | None] = {"stream": None, "record": None}
         self.replay = {"state": "off", "saves": 0}
+        self.studio = False
+        self.preview: str | None = None
+        self.camera = False
+        self.paused = False
+        self.chapters: list[str] = []
+        self.shots: list[tuple[str, str]] = []
+        self.source_filters = {"Mic/Aux": [{"name": "Noise suppression", "on": True}], "Camera": [{"name": "Black and white", "on": False}]}
+        size = lambda w, h, scale: {
+            "sourceWidth": w, "sourceHeight": h, "positionX": 0, "positionY": 0, "scaleX": scale, "scaleY": scale,
+            "cropLeft": 0, "cropRight": 0, "cropTop": 0, "cropBottom": 0, "boundsType": "OBS_BOUNDS_NONE"}
+        item = lambda id, on, w, h, scale=1.0: {"id": id, "visible": on, "width": w, "height": h, "transform": size(w, h, scale)}
+        self.items = {scene: {"Camera": item(1, True, 640, 480, 2.25), "Game picture": item(2, True, 1920, 1080), "Game": item(3, True, 0, 0),
+                              "Fire effect": item(9, False, 1600, 900)} for scene in self.scenes}
+        self.items["Fire effect"] = {"Camera": item(1, False, 1600, 900), "Fire stamp": item(2, False, 1600, 900)}
+        self.ids = {scene: f"id of {scene}" for scene in self.scenes}
+        self.collection = "Main"
+        self._layout = 0
         self.online = True
         self._publish: Publish = lambda changes: None
 
@@ -41,6 +59,8 @@ class FakeObs:
                 "obs.status": "connected",
                 "obs.scenes": self.scenes,
                 "obs.scene": self.scene,
+                "obs.scene_ids": {scene: self.ids[scene] for scene in self.scenes},
+                "obs.collection": self.collection,
                 "obs.transitions": self.transitions,
                 "obs.transition": self.transition,
                 "obs.duration_ms": self.duration_ms,
@@ -48,6 +68,10 @@ class FakeObs:
                 "obs.stream": self._output("stream"),
                 "obs.record": self._output("record"),
                 "obs.replay": self.replay,
+                "obs.studio": self.studio,
+                "obs.preview": self.preview,
+                "obs.camera": self.camera,
+                "obs.layout": self._layout,
             })
         else:
             self._publish({"obs.status": "offline"} | NO_OUTPUTS)
@@ -88,8 +112,62 @@ class FakeObs:
 
     async def scene_items(self, scene: str) -> dict[str, dict]:
         self._require(scene in self.scenes)
-        item = lambda id: {"id": id, "visible": False, "width": 1600, "height": 900}
-        return {"Camera": item(1), "Fire stamp": item(2)} if scene == "Fire effect" else {"Fire effect": item(9)}
+        return {name: item | {"source": name, "transform": dict(item["transform"])} for name, item in self.items[scene].items()}
+
+    def _changed_layout(self) -> None:
+        self._layout += 1
+        self._publish({"obs.layout": self._layout})
+
+    async def set_item_visible(self, scene: str, item: int, visible: bool) -> None:
+        self._require(scene in self.items)
+        next(i for i in self.items[scene].values() if i["id"] == item)["visible"] = visible
+        self._changed_layout()
+
+    async def filters(self, source: str) -> list[dict]:
+        self._require(True)
+        return [dict(f) for f in self.source_filters.get(source, [])]
+
+    async def set_filter(self, source: str, name: str, on: bool) -> None:
+        self._require(source in self.source_filters)
+        next(f for f in self.source_filters[source] if f["name"] == name)["on"] = on
+        self._changed_layout()
+
+    async def set_studio(self, on: bool) -> None:
+        self._require(True)
+        self.studio, self.preview = on, self.scene if on else None
+        self._publish({"obs.studio": self.studio, "obs.preview": self.preview})
+
+    async def set_preview(self, scene: str) -> None:
+        self._require(self.studio and scene in self.scenes)
+        self.preview = scene
+        self._publish({"obs.preview": scene})
+
+    async def take(self) -> None:
+        self._require(self.studio)
+        self.scene, self.preview = self.preview, self.scene
+        self._publish({"obs.scene": self.scene, "obs.preview": self.preview})
+
+    async def screenshot(self, source: str, file: Path) -> None:
+        self._require(True)
+        self.shots.append((source, str(file)))
+
+    async def pause_recording(self, on: bool) -> None:
+        self._require(self.started["record"] is not None)
+        self.paused = on
+        self._publish({"obs.record": self._output("record")})
+
+    async def add_chapter(self, name: str) -> None:
+        self._require(self.started["record"] is not None)
+        self.chapters.append(name)
+
+    async def set_virtual_camera(self, on: bool) -> None:
+        self._require(True)
+        self.camera = on
+        self._publish({"obs.camera": on})
+
+    async def stats(self) -> dict[str, float]:
+        self._require(True)
+        return {"fps": 60.0, "cpu": 2.5, "disk_gb": 512.0}
 
     async def run_frames(self, steps: list[Step]) -> None:
         self._require(True)
@@ -98,6 +176,12 @@ class FakeObs:
     async def run_steps(self, steps: list[Step]) -> None:
         self._require(True)
         for step in steps:
+            if step.request == "SetSceneItemTransform":
+                scene = next((name for name, id in self.ids.items() if id == step.data["sceneUuid"]), None)
+                item = next((i for i in self.items.get(scene, {}).values() if i["id"] == step.data["sceneItemId"]), None)
+                self._require(item is not None)
+                item["transform"] |= step.data["sceneItemTransform"]
+                continue
             name = step.data["inputName"]
             match step.request:
                 case "SetInputSettings":
@@ -140,12 +224,13 @@ class FakeObs:
         self._require(True)
         if on != (self.started[output] is not None):
             self.started[output] = time.monotonic() if on else None
+            self.paused = False
             self._publish({f"obs.{output}": self._output(output)})
 
     def _output(self, output: str) -> dict:
         started = self.started[output]
         ms = 0 if started is None else int((time.monotonic() - started) * 1000)
-        view = {"state": "off" if started is None else "on", "ms": ms, "problem": None}
+        view = {"state": "off" if started is None else "paused" if output == "record" and self.paused else "on", "ms": ms, "problem": None}
         return view | ({"dropped": 0, "dropping": False} if output == "stream" else {})
 
     def _change_input(self, name: str, **change) -> None:

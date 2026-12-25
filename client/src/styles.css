@@ -1006,6 +1006,433 @@ input:focus-visible {
   gap: 10px;
 }
 
+/* --- camera: the zoom joystick and switches --- */
+
+.empty {
+  color: var(--muted);
+}
+
+.chip:disabled {
+  opacity: 0.45;
+}
+
+.chip.main {
+  border-color: var(--gold);
+  background: var(--gold);
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.chip.take {
+  min-width: 160px;
+  max-width: 100%;
+}
+
+.scene.next {
+  border-color: var(--gold);
+  border-style: dashed;
+  color: var(--gold);
+}
+
+.camera {
+  height: 100%;
+  display: flex;
+  gap: 18px;
+}
+
+.zoomer {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.steer {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: stretch;
+  gap: 22px;
+}
+
+.stick {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  border: 2px solid var(--line);
+  border-radius: 8px;
+  background: radial-gradient(circle, #221f1b, var(--panel) 70%);
+  overflow: hidden;
+  touch-action: none;
+}
+
+.stick .knob {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 108px;
+  height: 108px;
+  margin: -54px;
+  border: 3px solid var(--ink);
+  border-radius: 50%;
+  background: var(--gold);
+  box-shadow: 0 0 0 3px var(--gold);
+  transform: translate(calc(var(--x) * 90px), calc(var(--y) * 90px));
+}
+
+.stick.idle .knob {
+  background: var(--line);
+  box-shadow: 0 0 0 3px var(--line);
+}
+
+.arrow {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 0;
+  height: 0;
+  margin: -12px;
+  border: 12px solid transparent;
+  border-bottom-color: var(--muted);
+}
+
+.arrow.up { transform: translateY(-130px); }
+.arrow.right { transform: rotate(90deg) translateY(-130px); }
+.arrow.down { transform: rotate(180deg) translateY(-130px); }
+.arrow.left { transform: rotate(270deg) translateY(-130px); }
+
+.fader.zoom {
+  flex: 0 0 90px;
+}
+
+.aim {
+  flex: 0 0 176px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.aim .map {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  border: 2px solid var(--line);
+  background: var(--panel);
+}
+
+.aim .map span {
+  position: absolute;
+  border: 2px solid var(--gold);
+  background: rgba(211, 169, 76, 0.25);
+}
+
+.aim strong {
+  font-size: 34px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.aim p {
+  color: var(--muted);
+  font-size: 16px;
+}
+
+.presets {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.switches {
+  flex: 0 0 300px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow-y: auto;
+  touch-action: pan-y;
+}
+
+.switches h2,
+.card h2 {
+  font-size: 18px;
+}
+
+.switches p,
+.card p {
+  color: var(--muted);
+  font-size: 16px;
+}
+
+.switches .chip,
+.card .chip.switch {
+  flex-shrink: 0;
+  text-align: left;
+}
+
+.chip.switch .track {
+  flex-shrink: 0;
+}
+
+.chip.switch .text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* --- the user's own keys --- */
+
+.keys {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.chip.edit {
+  margin-left: auto;
+}
+
+.keypad {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+  grid-auto-rows: minmax(92px, 1fr);
+  gap: 10px;
+  overflow-y: auto;
+  touch-action: pan-y;
+}
+
+.key {
+  --key: var(--line);
+  min-width: 0;
+  max-height: 220px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 8px 6px;
+  border: 3px solid var(--key);
+  border-radius: 12px;
+  background: var(--panel);
+  overflow: hidden;
+}
+
+.gold { --key: #d3a94c; }
+.red { --key: #c93336; }
+.green { --key: #3f9a5f; }
+.blue { --key: #3f7fc4; }
+.purple { --key: #8d5fc0; }
+.plain { --key: #57503f; }
+
+.key .icon {
+  font-size: 34px;
+  line-height: 1.1;
+}
+
+.key .name {
+  max-width: 100%;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.key .extra {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.key .extra:empty {
+  display: none;
+}
+
+.key:active,
+.key.pending,
+.key.busy {
+  background: var(--key);
+}
+
+.key.busy .extra,
+.key:active .extra {
+  color: inherit;
+}
+
+.key.failed {
+  border-color: var(--red);
+  border-style: dashed;
+}
+
+.key.editing,
+.key.new {
+  border-style: dashed;
+}
+
+.editor {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  overflow-y: auto;
+  touch-action: pan-y;
+}
+
+.look {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+input.text {
+  flex: 1;
+  min-width: 200px;
+  min-height: 52px;
+  padding: 0 14px;
+  border: 2px solid var(--line);
+  border-radius: 8px;
+  background: var(--ink);
+  color: var(--text);
+  font: inherit;
+  font-size: 20px;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.colors {
+  display: flex;
+  gap: 8px;
+}
+
+.swatch {
+  width: 48px;
+  height: 52px;
+  border: 4px solid var(--panel);
+  border-radius: 10px;
+  background: var(--key);
+}
+
+.swatch.chosen {
+  border-color: var(--text);
+}
+
+.icons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.icons .chip {
+  min-width: 48px;
+  min-height: 48px;
+  padding: 0;
+  font-size: 22px;
+}
+
+.steps {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.steps li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.steps li > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.steps .chip {
+  min-width: 52px;
+  padding: 0;
+}
+
+.steps select {
+  min-height: 48px;
+  border: 2px solid var(--line);
+  border-radius: 8px;
+  padding: 0 8px;
+  background: var(--ink);
+  color: var(--text);
+  font: inherit;
+}
+
+.list.groups {
+  flex: 0 0 220px;
+}
+
+/* --- tools --- */
+
+.tools-page {
+  height: 100%;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  align-content: start;
+  gap: 14px;
+  overflow-y: auto;
+  touch-action: pan-y;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border: 2px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+}
+
+.card .row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.card .chip {
+  background: var(--ink);
+}
+
+.chip.media {
+  flex: 1;
+  font-size: 26px;
+}
+
+.card .clock {
+  font-size: 44px;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.card .clock.done {
+  color: #ff6b6d;
+}
+
+.card dl > div {
+  display: flex;
+  justify-content: space-between;
+  padding: 6px 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.card dt {
+  color: var(--muted);
+}
+
+.card dd {
+  font-weight: 700;
+}
+
+.card .bad dd {
+  color: #ff6b6d;
+}
+
 /* --- pairing --- */
 
 .pairing {
@@ -1096,6 +1523,40 @@ input:focus-visible {
   }
   .strip .target.plain {
     visibility: hidden; /* the line above already says it is all PC sound */
+  }
+}
+
+@media (max-width: 1000px) {
+  .switches {
+    flex-basis: 210px;
+  }
+  .steer {
+    flex-wrap: wrap;
+    align-content: flex-start;
+    gap: 14px;
+  }
+  .stick {
+    flex-basis: 60%;
+    min-height: 46vh;
+  }
+  .aim {
+    flex-basis: 100%;
+    display: grid;
+    grid-template-columns: 150px 90px 1fr;
+    align-items: center;
+  }
+  .aim p {
+    display: none;
+  }
+  .presets {
+    grid-template-columns: repeat(4, 1fr);
+  }
+  .list.groups {
+    flex-basis: 150px;
+  }
+  .chip.tab {
+    min-width: 84px;
+    padding: 0 10px;
   }
 }
 
@@ -1226,16 +1687,38 @@ input:focus-visible {
   .side .value {
     display: none;
   }
-  /* The four page buttons share one line. */
-  .dock > :first-child {
+  /* The page buttons share one line. */
+  .dock > .pages {
     width: 100%;
-    flex-wrap: nowrap;
-    gap: 6px;
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 4px;
   }
-  .dock > :first-child .chip {
-    flex: 1;
+  .pages .chip {
     min-width: 0;
-    padding-inline: 4px;
+    padding-inline: 0;
+    font-size: 12px;
+  }
+  .camera {
+    flex-direction: column;
+    overflow-y: auto;
+    touch-action: pan-y;
+  }
+  .camera > section {
+    flex: none;
+    overflow: visible;
+  }
+  .stick {
+    min-height: 220px;
+  }
+  .aim {
+    grid-template-columns: 90px 60px 1fr;
+  }
+  .aim strong {
+    font-size: 24px;
+  }
+  .presets {
+    grid-template-columns: 1fr 1fr;
   }
   .bit .name {
     font-size: 26px;
@@ -1303,5 +1786,20 @@ input:focus-visible {
   }
   .show {
     min-height: 48px;
+  }
+  .stick {
+    min-height: 0;
+  }
+  .stick .knob {
+    width: 64px;
+    height: 64px;
+    margin: -32px;
+  }
+  .arrow {
+    display: none;
+  }
+  .chip.tab {
+    min-width: 60px;
+    min-height: 40px;
   }
 }

@@ -71,7 +71,8 @@ def act(socket, action, args):
     socket.send_json({"type": "action", "t": 2, "id": "a1", "action": action, "args": args})
     changes = {}
     while (message := socket.receive_json())["type"] != "result":
-        changes |= message["changes"]
+        # These follow on their own clock, so they can arrive in the middle of anything.
+        changes |= {path: value for path, value in message["changes"].items() if path != "pc.stats" and not path.startswith("view.")}
     return message.get("error"), changes
 
 
