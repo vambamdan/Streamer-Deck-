@@ -31,6 +31,7 @@ from .timer import Timer
 from .transitions import TransitionSwitch
 from .view import MAX_ZOOM, View
 
+PAUSE_TRIES = 30  # 1.5 seconds
 CSP = "default-src 'self'; connect-src 'self' ws:; frame-ancestors 'none'"
 
 
@@ -213,6 +214,13 @@ def register_studio_actions(actions: ActionRegistry, obs: ObsAdapter, store: Sta
         if (store.get("obs.record") or {}).get("state") not in ("on", "paused"):
             raise ActionError("not_recording")
         await obs.pause_recording(args.on)
+        # OBS says yes but does nothing when the recording shares the stream's encoder.
+        wanted = "paused" if args.on else "on"
+        for _ in range(PAUSE_TRIES):
+            if (store.get("obs.record") or {}).get("state") == wanted:
+                return
+            await asyncio.sleep(0.05)
+        raise ActionError("no_pause")
 
     async def chapter(args: NoArgs) -> None:
         record = store.get("obs.record") or {}

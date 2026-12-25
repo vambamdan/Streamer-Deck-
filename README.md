@@ -99,6 +99,7 @@ Tapping a key that is still busy stops it. If a stopped or failed key still had 
 ## Tools page
 
 Studio mode (tap a scene to prepare it, then **TAKE**), virtual camera, screenshots (in the `screenshots` folder), pausing and marking a recording, media keys, a timer, PC health, and shortcuts.
+Pausing needs its own encoder for the recording: OBS > Settings > Output > Recording > **Video Encoder**, anything but "Use stream encoder".
 Marks need the recording format **Hybrid MP4** (OBS > Settings > Output > Recording).
 Shortcuts open programs or websites, press keys or type text. For safety they are written in `config.yaml` on the PC, never on the iPad; restart the deck after a change.
 Some games ignore keys that come from another program.

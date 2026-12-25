@@ -263,3 +263,16 @@ def test_timer(monkeypatch):
         assert state["pc.timer"] is None
 
     asyncio.run(go())
+
+
+def test_a_pause_that_obs_ignores_is_explained(web, token, obs, monkeypatch):
+    monkeypatch.setattr("deck.app.PAUSE_TRIES", 2)
+
+    async def ignore(on):
+        pass
+
+    obs.pause_recording = ignore
+    with web.websocket_connect(WS) as socket:
+        hello(socket, token)
+        act(socket, "record.set", {"on": True})
+        assert act(socket, "record.pause", {"on": True})[0] == "no_pause"

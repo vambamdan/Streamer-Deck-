@@ -14,7 +14,7 @@ Kickoff pitfall 4, answered by the user's recording on 2026-12-22: lowering an a
 On 2026-12-23 the user started and stopped a real stream from the iPad (about 10 seconds).
 Not yet confirmed on real hardware: the replay buffer (off in OBS).
 **Phase 4 (hardening): built.** The endurance test (pretend OBS, real Windows sound scanning) ran 78 of 240 minutes before the user stopped it: 5,540 taps, no errors, server memory 59.1 to 59.7 MB. A full 4 hours is not proven. Still to do: the user's own 4-hour stream.
-**Extra round (2026-12-25), asked for by the user: the zoom joystick and the features of Elgato's Stream Deck + XL. Built; tested only with the pretend OBS and the stand-in.** Comparison and what is left: `docs/STREAM_DECK_XL_FEATURES.md`.
+**Extra round (2026-12-25), asked for by the user: the zoom joystick and the features of Elgato's Stream Deck + XL. Built, and tested on the real OBS the same evening** (zoom, sources, filters, studio mode, keys, screenshot, chapter mark, virtual camera; the layout came back exactly). Not yet used on the real iPad. Pausing a recording can't work while OBS records with "Use stream encoder", as it does now; the deck says so. Comparison and what is left: `docs/STREAM_DECK_XL_FEATURES.md`.
 Home since 2026-12-23: `Desktop\DLIVE\stream deck`, started from the "Streamer Deck" desktop icon.
 V1 = phases 0-4. Finish, demonstrate and commit each phase before starting the next.
 
@@ -69,7 +69,7 @@ iPad (Safari) <-> HTTP + WebSocket <-> Python server on the PC <-> OBS (`localho
 ## This PC (checked 2026-12-22)
 
 - Native Windows 11, Python 3.14.7, Git 2.55. Node.js 26.15.1.
-- OBS sound since 2026-12-23: Desktop Audio is muted. The stream hears Mic/Aux (Focusrite USB) and the app capture sources Game, Chrome and TeamSpeak, plus the soundboard. Every scene needs: Game, Chrome, TeamSpeak, `Soundboard pads`, `Share price`, and `Fire effect` hidden on top. Anything else, such as Discord, is silent on stream. To go back: unmute Desktop Audio and mute those three. Backups: `data/obs-backup-2026-12-23` `-before-fire` and `-before-pads`.
+- OBS sound since 2026-12-23: Desktop Audio is muted. The stream hears Mic/Aux (Focusrite USB) and the app capture sources Game, Chrome and TeamSpeak, plus the soundboard. Every scene needs: Game, Chrome, TeamSpeak, `Soundboard pads`, `Share price`, and `Fire effect` hidden on top. Anything else, such as Discord, is silent on stream. To go back: unmute Desktop Audio and mute those three. Backups: `data/obs-backup-2026-12-23` `-before-fire` and `-before-pads`, and `data/obs-backup-2026-12-25-before-zoom`.
 - OBS 33.0.3 (Steam), obs-websocket 5.7.6. The WebSocket server is on, with a password (in `.env`).
 - The Ethernet network is set to Private. Firewall rule "Streamer Deck" allows inbound TCP 8765 from the local subnet, Private only.
 
