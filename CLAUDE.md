@@ -35,6 +35,7 @@ iPad (Safari) <-> HTTP + WebSocket <-> Python server on the PC <-> OBS (`localho
 - `view.py` is the Camera page: sources, filters and zoom. Zoom changes only a source's crop and scale, so its frame stays put (scenes by id, so renaming is safe); the original goes to `data/zoom.json` before the first change and is put back on reset, deck stop, and reconnect.
 - In studio mode OBS shows viewers a copy of the scene, so `source.visible`, `zoom.aim` and `fire.play` are refused (`studio_on`).
 - `keys.py` holds the user's keys (`data/keys.json`). A key runs whitelisted actions through the normal checks (`ALLOWED`); never add going live, ending the stream or stopping a recording. A stopped or failed key still runs its remaining mutes. After a scene step it waits until OBS confirms the scene.
+- `marks.py` is the Mark button (`record.chapter`): the time goes into `<video> - marks.txt` in the OBS recordings folder, and into the video as a chapter if the format allows. While only streaming, it counts stream time. Tested on the real OBS with a recording; stream-only with fakes.
 - `pc.py`: media keys, shortcuts and PC load. What a shortcut opens or types is only in `config.yaml`; devices see its id and name. `timer.py` is the timer.
 - Fake mode keeps its data in `data/fake` and presses no real keys.
 - The mic button on every page controls the channel with id `mic`.

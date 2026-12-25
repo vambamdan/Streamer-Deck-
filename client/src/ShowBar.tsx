@@ -12,6 +12,7 @@ export function ShowBar({ state, online, taps }: { state?: DeckState; online: bo
   return (
     <section className="showbar" aria-label="Show controls">
       <Mic channel={state?.channels.mic} live={usable && isLive(state?.obs.stream)} online={online} taps={taps} />
+      <Mark state={usable ? state : undefined} taps={taps} />
       <Replay replay={(usable && state?.obs.replay) || null} taps={taps} />
       <OutputButton kind="record" output={(usable && state?.obs.record) || null} taps={taps} />
       <OutputButton kind="stream" output={(usable && state?.obs.stream) || null} taps={taps} />
@@ -36,6 +37,18 @@ function Mic({ channel, live, online, taps }: { channel?: Channel; live: boolean
     >
       <MicIcon struck={muted !== false} />
       <Label title={muted === null ? "Mic" : muted ? "MIC MUTED" : "Mic on"} note={muted === null ? "Not available" : !muted ? "Tap to mute" : live ? "Viewers can't hear you" : "Tap to unmute"} />
+    </button>
+  );
+}
+
+/** Notes the time of a funny moment, to find it back while editing. */
+function Mark({ state, taps }: { state?: DeckState; taps: Taps }) {
+  const running = [state?.obs.record, state?.obs.stream].some((output) => output && ["on", "paused", "reconnecting"].includes(output.state));
+  const marks = (running && state?.pc.marks) || null;
+  return (
+    <button className={`show mark${taps.mark("chapter")}`} disabled={!running} onClick={() => taps.tap("chapter", "record.chapter", {})}>
+      <FlagIcon />
+      <Label title="Mark" note={marks ? `✓ ${marks.count} at ${clockText(marks.ms)}` : running ? "Funny moment" : "Record first"} />
     </button>
   );
 }
@@ -214,6 +227,14 @@ function OutputIcon({ kind }: { kind: "stream" | "record" }) {
       ) : (
         <><circle cx="12" cy="12" r="3" fill="currentColor" stroke="none" /><path d="M7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4M4.9 4.9a10 10 0 0 0 0 14.2M19.1 4.9a10 10 0 0 1 0 14.2" /></>
       )}
+    </svg>
+  );
+}
+
+function FlagIcon() {
+  return (
+    <svg className="extra" viewBox="0 0 24 24" width="28" height="28" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M5 21V4" /><path d="M5 4h13l-3 4.5 3 4.5H5z" fill="currentColor" />
     </svg>
   );
 }

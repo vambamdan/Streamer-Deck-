@@ -107,7 +107,8 @@ class ObsServer:
         if active is not None:
             getattr(self, name.lower())["outputActive"] = active
         await self.event(f"{name}StateChanged", outputActive=getattr(self, name.lower())["outputActive"],
-                         outputState=f"OBS_WEBSOCKET_OUTPUT_{state}")
+                         outputState=f"OBS_WEBSOCKET_OUTPUT_{state}",
+                         **({"outputPath": "D:/Videos/show.mp4" if state in ("STARTED", "STOPPED") else None} if name == "Record" else {}))
 
     async def _answer(self, kind, data):
         if not self.ready:
@@ -155,6 +156,8 @@ class ObsServer:
                 if not self.replay:
                     return 501, None
                 await self.event("ReplayBufferSaved", savedReplayPath="C:/private/replay.mkv")
+            case "GetRecordDirectory":
+                return 100, {"recordDirectory": "D:/Videos"}
             case "GetSceneCollectionList":
                 return 100, {"currentSceneCollectionName": "Main", "sceneCollections": ["Main"]}
             case "GetStudioModeEnabled":

@@ -218,9 +218,11 @@ def test_from_the_ipad(obs, audio, client_dir, book, pairing, token, tmp_path):
             act(socket, "studio.take", {})
             assert obs.scene == "Facecam"
             assert act(socket, "screen.shot", {})[0] is None and obs.shots[0][1].endswith(".png")
-            assert act(socket, "record.chapter", {})[0] == "not_recording"
+            assert act(socket, "record.chapter", {})[0] == "nothing_to_mark"
+            obs.folder = tmp_path / "videos"
             act(socket, "record.set", {"on": True})
-            assert act(socket, "record.chapter", {})[0] is None and obs.chapters == ["Marker 0:00"]
+            assert act(socket, "record.chapter", {})[0] is None and obs.chapters == ["Mark 0:00:00"]
+            assert "0:00:00   Facecam\n" in (obs.folder / "Pretend recording - marks.txt").read_text(encoding="utf-8")
             assert act(socket, "record.pause", {"on": True})[1]["obs.record"]["state"] == "paused"
             assert act(socket, "camera.set", {"on": True})[1] == {"obs.camera": True}
             assert act(socket, "zoom.aim", {"source": "Camera", "zoom": 9, "x": 0, "y": 0})[0] == "bad_arguments"

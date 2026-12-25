@@ -26,7 +26,7 @@ const MESSAGES: Record<string, string> = {
   studio_off: "Studio mode is off.",
   not_recording: "That only works while recording.",
   no_pause: "OBS didn't pause or resume. In OBS under Settings, Output, Recording, choose a Video Encoder other than \"Use stream encoder\".",
-  no_chapters: "OBS can't add chapters to this recording. Set the recording format to Hybrid MP4 in OBS.",
+  nothing_to_mark: "Start recording or go live first. A mark needs a video to belong to.",
   key_empty: "That key does nothing for this kind of press.",
   key_gone: "That key no longer exists.",
   not_for_keys: "A key can't do that. Use its own button.",

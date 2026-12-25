@@ -1,5 +1,6 @@
 """A pretend OBS for tests and for trying the deck without the real one."""
 
+import tempfile
 import time
 from pathlib import Path
 
@@ -30,6 +31,7 @@ class FakeObs:
         self.camera = False
         self.paused = False
         self.chapters: list[str] = []
+        self.folder = Path(tempfile.gettempdir()) / "streamer-deck-fake"
         self.shots: list[tuple[str, str]] = []
         self.source_filters = {"Mic/Aux": [{"name": "Noise suppression", "on": True}], "Camera": [{"name": "Black and white", "on": False}]}
         size = lambda w, h, scale: {
@@ -159,6 +161,11 @@ class FakeObs:
     async def add_chapter(self, name: str) -> None:
         self._require(self.started["record"] is not None)
         self.chapters.append(name)
+
+    async def recording_place(self) -> tuple[Path, str | None]:
+        self._require(True)
+        self.folder.mkdir(exist_ok=True)
+        return self.folder, "Pretend recording.mp4" if self.started["record"] is not None else None
 
     async def set_virtual_camera(self, on: bool) -> None:
         self._require(True)

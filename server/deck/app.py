@@ -20,6 +20,7 @@ from .connection import DeviceConnection
 from .fire import Fire
 from .game import GameSound
 from .keys import Keys, register_key_actions
+from .marks import Marks
 from .mixer import Mixer, Save
 from .network import LocalOnly
 from .obs.base import INITIAL_OBS_STATE, ObsAdapter
@@ -222,15 +223,6 @@ def register_studio_actions(actions: ActionRegistry, obs: ObsAdapter, store: Sta
             await asyncio.sleep(0.05)
         raise ActionError("no_pause")
 
-    async def chapter(args: NoArgs) -> None:
-        record = store.get("obs.record") or {}
-        if record.get("state") != "on":
-            raise ActionError("not_recording")
-        try:
-            await obs.add_chapter(f"Marker {record['ms'] // 60000}:{record['ms'] // 1000 % 60:02}")
-        except ActionError as error:
-            raise ActionError("no_chapters" if error.code == "obs_refused" else error.code) from None
-
     async def screenshot(args: NoArgs) -> None:
         scene = store.get("obs.scene")
         if store.get("obs.status") != "connected" or scene is None:
@@ -245,7 +237,6 @@ def register_studio_actions(actions: ActionRegistry, obs: ObsAdapter, store: Sta
     actions.register("studio.preview", SceneArgs, set_preview)
     actions.register("studio.take", NoArgs, take)
     actions.register("record.pause", SwitchArgs, pause)
-    actions.register("record.chapter", NoArgs, chapter)
     actions.register("screen.shot", NoArgs, screenshot)
     actions.register("camera.set", SwitchArgs, lambda args: obs.set_virtual_camera(args.on))
 
@@ -288,7 +279,7 @@ def create_app(
         "bits": {"fire": None, "stock": None},
         "view": {"items": [], "filters": [], "zooms": {}},
         "keys": {"pages": [], "running": [], "shortcuts": [], "problem": None},
-        "pc": {"stats": None, "timer": None},
+        "pc": {"stats": None, "timer": None, "marks": None},
     })
     mixer = Mixer(config.channels, obs, audio, store.patch, save_channel)
     game = None
@@ -328,6 +319,8 @@ def create_app(
     view = View(data_dir / "zoom.json", own, mic, obs, store.patch)
     register_studio_actions(actions, obs, store, shots_dir)
     register_view_actions(actions, view)
+    marks = Marks(obs, store.get, store.patch)
+    actions.register("record.chapter", NoArgs, lambda args: marks.mark())
     pc = Pc(config.shortcuts, desktop or FakeDesktop(), obs, store.patch)
     timer = Timer(store.patch)
     register_pc_actions(actions, pc, timer)
@@ -345,6 +338,7 @@ def create_app(
 
         def on_obs(changes):
             changes = view.on_obs(changes)
+            marks.on_obs(changes)
             transitions.on_obs(changes)
             if sounds:
                 changes = sounds.on_obs(changes)

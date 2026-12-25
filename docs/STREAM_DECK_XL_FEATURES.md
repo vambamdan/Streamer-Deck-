@@ -46,7 +46,7 @@ Marks: ✅ we have it, 🟡 partly or in another way, ❌ not yet, ➖ makes no 
 |---|---|
 | Scene | ✅ |
 | Stream, record, pause recording | ✅ |
-| Chapter marks in a recording | ✅ "Mark this moment"; needs the recording format Hybrid MP4 |
+| Chapter marks in a recording | ✅ The Mark button on every page, plus a text file with the times; chapters inside the video need Hybrid MP4 |
 | Replay buffer and saving it | ✅ |
 | Audio mixer | ✅ |
 | Source visibility | ✅ Camera page |

@@ -82,6 +82,8 @@ export interface DeckState {
   pc: {
     stats: { cpu: number; ram: number; fps: number | null; obs_cpu: number | null; disk_gb: number | null } | null;
     timer: { kind: "down" | "up"; state: "running" | "paused" | "done"; ms: number } | null;
+    /** The moments marked in the running recording or stream, and the time of the last one. */
+    marks: { count: number; ms: number } | null;
   };
 }
 

@@ -3,6 +3,7 @@
 import asyncio
 import socket
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 import pytest
 from obs_server import PASSWORD, ObsServer
@@ -437,3 +438,13 @@ async def test_two_copies_of_a_source_are_told_apart(server):
         server.items["Facecam"] = [item(1), item(2)]
         items = await adapter.scene_items("Facecam")
         assert {name: (i["id"], i["source"]) for name, i in items.items()} == {"Camera": (2, "Camera"), "Camera (2)": (1, "Camera")}
+
+
+@scenario
+async def test_knows_which_video_is_being_recorded(server):
+    async with running(server) as (obs, store):
+        await until(store, status="connected")
+        assert await obs.recording_place() == (Path("D:/Videos"), None)
+        await obs.set_recording(True)
+        await reaches(store, "record", state="on")
+        assert await obs.recording_place() == (Path("D:/Videos"), "show.mp4")

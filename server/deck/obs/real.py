@@ -64,6 +64,7 @@ class RealObs:
         self._refresh_wanted = asyncio.Event()
         self._scene_changes = 0
         self._layout = 0
+        self._record_file: Path | None = None
         self._inputs: dict[str, dict[str, Any]] = {}
         self._input_news: dict[str, dict[str, Any]] = {}  # events since the last full read began
         self._outputs = Outputs()
@@ -161,6 +162,11 @@ class RealObs:
     async def add_chapter(self, name: str) -> None:
         await self._command("CreateRecordChapter", {"chapterName": name})
 
+    async def recording_place(self) -> tuple[Path, str | None]:
+        if self._record_file:
+            return self._record_file.parent, self._record_file.name
+        return Path((await self._command("GetRecordDirectory"))["recordDirectory"]), None
+
     async def set_virtual_camera(self, on: bool) -> None:
         await self._command("StartVirtualCam" if on else "StopVirtualCam", fine=ALREADY_RUNNING if on else NOT_RUNNING)
 
@@ -257,6 +263,7 @@ class RealObs:
             self._client = None
             self._inputs = {}  # never show an old mute state after a reconnect
             self._outputs = Outputs()
+            self._record_file = None  # another recording may be running by the time OBS is back
             await client.disconnect()
 
     async def _keep_fresh(self, client: simpleobsws.WebSocketClient) -> None:
@@ -408,6 +415,8 @@ class RealObs:
             self._layout += 1
             self._publish({"obs.layout": self._layout})
         elif self._outputs.on_event(event, data or {}):
+            if event == "RecordStateChanged" and data["outputState"].endswith(("_STARTED", "_STARTING")):
+                self._record_file = Path(data["outputPath"]) if data.get("outputPath") else None
             if self._client:
                 self._publish(self._outputs.view())
         elif event in REFRESH_ON:

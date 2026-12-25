@@ -98,9 +98,10 @@ Tapping a key that is still busy stops it. If a stopped or failed key still had 
 
 ## Tools page
 
-Studio mode (tap a scene to prepare it, then **TAKE**), virtual camera, screenshots (in the `screenshots` folder), pausing and marking a recording, media keys, a timer, PC health, and shortcuts.
+Studio mode (tap a scene to prepare it, then **TAKE**), virtual camera, screenshots (in the `screenshots` folder), pausing a recording, media keys, a timer, PC health, and shortcuts.
 Pausing needs its own encoder for the recording: OBS > Settings > Output > Recording > **Video Encoder**, anything but "Use stream encoder".
-Marks need the recording format **Hybrid MP4** (OBS > Settings > Output > Recording).
+**Mark** is on every page. Tap it right after a funny moment while you record or stream. The time goes into a text file in your recordings folder, named after the video and ending in `- marks.txt`.
+Without a recording, the times count from the start of the stream. In the format **Hybrid MP4** (OBS > Settings > Output > Recording) the video gets a chapter at each mark too.
 Shortcuts open programs or websites, press keys or type text. For safety they are written in `config.yaml` on the PC, never on the iPad; restart the deck after a change.
 Some games ignore keys that come from another program.
 

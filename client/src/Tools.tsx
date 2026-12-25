@@ -33,8 +33,7 @@ export function Tools({ state, online, taps }: { state: DeckState; online: boole
       <Card title="Recording">
         <button className={`chip${mark("shot")}`} disabled={!usable} onClick={() => { tap("shot", "screen.shot", {}); setShot(true); }}>Screenshot</button>
         {button("pause", paused ? "Resume recording" : "Pause recording", "record.pause", { on: !paused }, recording)}
-        {button("chapter", "Mark this moment", "record.chapter", {}, recording && !paused)}
-        <p>{shot ? "Screenshots are in the screenshots folder on the PC." : recording ? "Marks become chapters in the video file." : "Pause and marks work while recording."}</p>
+        <p>{shot ? "Screenshots are in the screenshots folder on the PC." : recording ? "Mark, below, lists the time in a text file next to the video." : "Pausing works while recording."}</p>
       </Card>
       <Card title="Music and videos">
         <div className="row">

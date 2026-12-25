@@ -326,7 +326,7 @@ input:focus-visible {
 .showbar {
   flex-shrink: 0;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 14px;
 }
 
@@ -1497,8 +1497,15 @@ input.text {
   .fader:not(.dim)::after {
     display: none;
   }
+  .show {
+    padding: 8px 4px;
+  }
   .show .title {
-    font-size: 20px;
+    font-size: 19px;
+  }
+  .showbar {
+    grid-template-columns: 1.25fr repeat(4, minmax(0, 1fr));
+    gap: 10px;
   }
   .mixer {
     gap: 8px;
@@ -1740,7 +1747,17 @@ input.text {
     flex-basis: 100%;
   }
   .showbar {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .show {
+    grid-column: span 2;
+  }
+  .show.record,
+  .show.stream {
+    grid-column: span 3;
+  }
+  .show.mic svg {
+    display: none;
   }
 }
 
