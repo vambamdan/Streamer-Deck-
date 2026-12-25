@@ -70,7 +70,7 @@ iPad (Safari) <-> HTTP + WebSocket <-> Python server on the PC <-> OBS (`localho
 
 - Native Windows 11, Python 3.14.7, Git 2.55. Node.js 26.15.1.
 - OBS sound since 2026-12-23: Desktop Audio is muted. The stream hears Mic/Aux (Focusrite USB) and the app capture sources Game, Chrome and TeamSpeak, plus the soundboard. Every scene needs: Game, Chrome, TeamSpeak, `Soundboard pads`, `Share price`, and `Fire effect` hidden on top. Anything else, such as Discord, is silent on stream. To go back: unmute Desktop Audio and mute those three. Backups: `data/obs-backup-2026-12-23` `-before-fire` and `-before-pads`, and `data/obs-backup-2026-12-25-before-zoom`.
-- OBS output since 2026-12-25: stream NVENC H.264, CBR 6000, P5, high, keyframes every 2 s (not yet tried in a real stream); recording NVENC H.264, CQP 20; replay buffer 60 s, 1024 MB; Rec. 709 limited; files in `D:\Stream Recordings`. Backups: `data/obs-backup-2026-12-25-before-output` and `-before-stream-fix`.
+- OBS output since 2026-12-25: stream NVENC H.264, CBR 6000, P5, high, keyframes every 2 s (not yet tried in a real stream); recording NVENC H.264, CQP 20; replay buffer 180 s, 3072 MB (a real saved clip was 178.8 s); Rec. 709 limited; files in `D:\Stream Recordings`. Backups: `data/obs-backup-2026-12-25-before-output` and `-before-stream-fix` and `-before-3min`.
 - While OBS's Settings window is open, OBS says yes to starting a recording or replay but does nothing.
 - OBS 33.0.3 (Steam), obs-websocket 5.7.6. The WebSocket server is on, with a password (in `.env`).
 - The Ethernet network is set to Private. Firewall rule "Streamer Deck" allows inbound TCP 8765 from the local subnet, Private only.
