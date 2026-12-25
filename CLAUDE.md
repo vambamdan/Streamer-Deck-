@@ -36,7 +36,7 @@ iPad (Safari) <-> HTTP + WebSocket <-> Python server on the PC <-> OBS (`localho
 - `game.py` points the OBS source named in `game.source` at the running game (any Steam game with sound, or one in `game.programs`). Muting that source silences every game on stream only. The strip shows the game OBS confirmed.
 - **The frame never moves** (`ShowBar.tsx`, `styles.css`): CAM, MARK, REPLAY, MIC left; FIRE, I DIED, KILL SOUNDS right; stream, record and status on top; tabs below. Never add something that shifts it, never change page by itself. The buttons' transparent borders reach the edge of the screen.
 - As a fill, orange (`--alarm`) only means LIVE, MUTED or CAM OFF; brass is the scene on screen or a choice; green (`--baize`) is only the page row; an orange outline is trouble. Keep the rest dark: a bright iPad shows in the sunglasses. A joke may never hide what a button does.
-- `show.py` keeps what is on the Show page (`data/show.json`): fixed places, an empty one stays empty. `null` means the first six scenes and eight sounds.
+- `show.py` keeps what is on the Show page (`data/show.json`): fixed places, an empty one stays empty. `null` means the first six scenes and eight sounds. The user wants the scene buttons to shrink so that more scenes fit (up to 15); not built past six.
 - `ear.py` is the voice in the host's headphones (Windows' own, on its own thread). It follows the deck's confirmed state, never taps, and says only the newest thing per subject. It never moves to another sound output by itself, and is silent while Desktop Audio is unmuted. Choice in `data/ear.json`; off by default.
 - `webcam.py` is the emergency camera switch (`webcam.set`, state `view.webcam`): a black color filter on the camera source itself, made at first use, so it covers every scene, `Fire effect` and studio mode. Off at a touch, on after a hold. It only reports what OBS confirmed, never comes back by itself, and is not listed on the Camera page. `camera.set` is something else: OBS's virtual camera.
 - `view.py` is the Camera page: sources, filters and zoom. Zoom changes only a source's crop and scale, so its frame stays put (scenes by id, so renaming is safe); the original goes to `data/zoom.json` before the first change and is put back on reset, deck stop, and reconnect.
@@ -107,6 +107,6 @@ The lead session is called **Spartacus**. It plans, writes the riskiest code, ch
 - Agents in `.claude/agents/`: `scout` (Haiku, lookups), `builder` (Sonnet, specified pieces), `reviewer` (Opus, once per phase), `market-researcher` (Sonnet, competitors and what streamers want), `ui-designer` (Opus, rates and designs screens).
 - The user has approved using these agents without asking each time. Say which were used and why.
 - Use an agent only when it saves time or raises quality; do small jobs directly. Two writers never share files.
-- Next, chosen by the user on 2026-12-23: the Fire button and the falling share price, both built. Ideas left: `BACKLOG.md`.
+- Next, chosen by the user on 2026-12-23: the Fire button and the falling share price, both built. Asked for on 2026-12-26 for later: more scenes on the Show page, editing the soundboard on the iPad, pictures on buttons. Details and other ideas: `BACKLOG.md`.
 - Priorities: quality first for mic, stream and security; cost first elsewhere.
 - Include a progress percentage in each progress report.

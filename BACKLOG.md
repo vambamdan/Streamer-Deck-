@@ -1,5 +1,11 @@
 # Backlog
 
+## Asked for by the user on 2026-12-26, for later
+
+- **More scenes on the Show page:** the buttons shrink so all of them fit, up to 15 (now 6: `SCENE_PLACES` in `places.ts`, `SCENES` in `show.py`, the editor in `More.tsx`). Adding one may resize the grid, but the order must stay, and nothing may move during a show. Keep names readable in a glance; check sizes at 7, 9, 12 and 15.
+- **Edit the soundboard on the iPad:** add, rename, remove, reorder, volume per sound. Clients may not send file paths, so a new sound is an upload with checks on type and size, or a file that is already in `sounds/`.
+- **Pictures on buttons** (JPEG, PNG) and more looks. Same upload rules: decode and re-save each picture, limit the size, never trust its name. Darken it and keep the label and state colors on top. Never on LIVE, MIC or CAM.
+
 ## After the redesign for blind use (2026-12-26)
 
 - To check on the real iPad: polarised sunglasses, reflections in them, resting palms on MIC, edge swipes, 20 blind taps.

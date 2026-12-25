@@ -4,10 +4,17 @@ Dan and Claude both edit this file.
 
 ## Ideas
 
+- "later on I would like to also add a feature where I can change and add the soundbar buttons"
+  - Claude: today you choose which sounds are on the Show page on the iPad (More > Show page), but adding, renaming or removing a sound means changing files in the `sounds` folder on the PC.
+- "also change the background logo or somehow assign a photo or jpeg or png file into the buttons (and customize them even more)"
+  - Claude: could work for scenes, sounds and your own keys. To decide: pick a photo on the iPad, or put files in a folder on the PC. Pictures must be darkened, or they glow in the sunglasses.
+
 - 
 
 ## To do
 
+- [ ] "when I add more scenes the scene button sizes can shrink so more of them can fit in there"
+  - Claude: works up to six scenes. From the seventh on, new scenes only appear under More > All scenes, so the Show page must learn to fit up to 15.
 - [ ] 
 
 ## Done
