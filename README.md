@@ -49,14 +49,14 @@ The buttons around the edge are on every page and never move, so slide a thumb a
 
 | | Left hand | Right hand |
 |---|---|---|
-| Top corner | **MARK** a funny moment | **FIRE** (hold one second) |
-| Middle | **REPLAY** | **I DIED** |
+| Top corner | **CAM** (emergency: camera off) | **FIRE** (hold one second) |
+| Middle | **MARK** a funny moment, then **REPLAY** | **I DIED** |
 | Bottom corner | **MIC** | **KILL SOUNDS** |
 
-- Bottom centre: **Show** (the widest button), Sounds, Camera, Volume, More.
+- Bottom centre, the green row: **Show** (the widest button), Sounds, Camera, Volume, More. The open page is brass.
 - **Show** has your scenes and eight favourite sounds. Choose them under More > **Show page**.
-- What a side glance tells you: orange bar on top = live. Orange block with a dark slash and an orange frame around the screen = muted. Brass plate = the scene on screen. White border = a sound is playing.
-- **Earpiece** (More > Earpiece): a voice in your headphones says what OBS confirmed: the scene, "Muted", "Mic on", "Marked", "You're live", or "Didn't work". While you are live it repeats "Still muted" every 20 seconds. It is off until you choose your headphones.
+- What a side glance tells you: orange bar on top = live. Orange block with a dark slash and an orange frame around the screen = muted. Orange block in the top left corner = camera off. Brass plate = the scene on screen. White border = a sound is playing.
+- **Earpiece** (More > Earpiece): a voice in your headphones says what OBS confirmed: the scene, "Muted", "Mic on", "Camera off", "Marked", "You're live", or "Didn't work". While you are live it repeats "Still muted" every 20 seconds. It is off until you choose your headphones.
   Viewers don't hear it. It stays silent while Desktop Audio is unmuted in OBS, because then they might. Don't choose loudspeakers: your mic would pick it up.
 
 ### Check once with your sunglasses on
@@ -64,6 +64,16 @@ The buttons around the edge are on every page and never move, so slide a thumb a
 1. Hold the iPad the way you will use it and tilt your head. Polarised glasses can make a screen dark at some angles; if so, turn the iPad or use other glasses.
 2. Record yourself and look for the iPad's reflection in the glasses. Lower its brightness if you see it.
 3. Settings > Accessibility > **Guided Access** stops swipes at the edge from leaving the deck.
+
+## Emergency: camera off
+
+Tap **CAM** in the top left corner. Viewers see black where your webcam was, in every scene, in the Fire zoom and in studio mode. **Hold it for one second** to bring the camera back, so a stray tap can't do that.
+
+- It doesn't mute you: the mic is the corner below.
+- It works from that moment on. What was already streamed, recorded or kept for a replay stays.
+- The webcam's own light stays on, because OBS keeps the camera open. For real privacy, cover the lens too.
+- The camera stays off after a restart. Without the deck: in OBS, right-click the webcam source > **Filters** > click the eye next to "Camera cut (Streamer Deck)".
+- If you use another webcam source in OBS, change `source` under `webcam` in `config.yaml` and restart the deck.
 
 ## Show controls (on every page)
 

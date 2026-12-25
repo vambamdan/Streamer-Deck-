@@ -143,6 +143,10 @@ class RealObs:
     async def set_filter(self, source: str, name: str, on: bool) -> None:
         await self._command("SetSourceFilterEnabled", {"sourceName": source, "filterName": name, "filterEnabled": on})
 
+    async def add_filter(self, source: str, name: str, kind: str, settings: dict[str, Any]) -> None:
+        await self._command("CreateSourceFilter", {
+            "sourceName": source, "filterName": name, "filterKind": kind, "filterSettings": settings})
+
     async def set_studio(self, on: bool) -> None:
         await self._command("SetStudioModeEnabled", {"studioModeEnabled": on})
 

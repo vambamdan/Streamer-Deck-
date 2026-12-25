@@ -26,7 +26,7 @@ Marks: ✅ we have it, 🟡 partly or in another way, ❌ not yet, ➖ makes no 
 | Random action | ✅ "One at random" |
 | Key Logic: tap, double tap and hold do different things | ✅ |
 | Dial Stacks and Action Wheel: one dial for several things | ➖ There is room for a control each |
-| Pinned actions that stay on every page | ✅ Mic, mark, replay, fire, deaths, sounds off, record and stream |
+| Pinned actions that stay on every page | ✅ Mic, camera off, mark, replay, fire, deaths, sounds off, record and stream |
 | Hotkeys and Hotkey Switch | ✅ Shortcuts in `config.yaml`; "Take turns" switches between two |
 | Open a program, file or website | ✅ Shortcuts in `config.yaml` |
 | Type a text | ✅ Shortcuts in `config.yaml` |

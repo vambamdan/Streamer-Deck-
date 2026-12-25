@@ -69,6 +69,8 @@ export interface DeckState {
     filters: { source: string; name: string; on: boolean }[];
     /** Only the sources that are zoomed in, by name. */
     zooms: Record<string, Aim>;
+    /** Whether viewers can see the webcam. False: the emergency button cut it. Null: unknown, or not in OBS. */
+    webcam: boolean | null;
   };
   keys: {
     pages: KeyPage[];

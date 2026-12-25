@@ -33,6 +33,7 @@ from .stock import Stock
 from .timer import Timer
 from .transitions import TransitionSwitch
 from .view import MAX_ZOOM, View
+from .webcam import Webcam
 
 PAUSE_TRIES = 30  # 1.5 seconds
 CSP = "default-src 'self'; connect-src 'self' ws:; frame-ancestors 'none'"
@@ -298,7 +299,7 @@ def create_app(
         "audio": {"apps": [], "inputs": []},
         "sounds": {"available": False, "list": [], "playing": [], "heard": None},
         "bits": {"fire": None, "stock": None},
-        "view": {"items": [], "filters": [], "zooms": {}},
+        "view": {"items": [], "filters": [], "zooms": {}, "webcam": None},
         "keys": {"pages": [], "running": [], "shortcuts": [], "problem": None},
         "pc": {"stats": None, "timer": None, "marks": None},
         "ear": {"on": False, "output": None, "outputs": [], "loudness": LOUDNESS[-2], "problem": None},
@@ -341,6 +342,10 @@ def create_app(
     own = {pads_scene, config.sounds.source, config.fire.scene, config.stock.source}
     mic = [channel.target for channel in config.channels if channel.id == "mic" and channel.kind == "obs" and channel.target]
     view = View(data_dir / "zoom.json", own, mic, obs, store.patch)
+    webcam = None
+    if config.webcam.source:
+        webcam = Webcam(config.webcam.source, obs, store.patch)
+        actions.register("webcam.set", SwitchArgs, lambda args: webcam.set(args.on))
     register_studio_actions(actions, obs, store, shots_dir)
     register_view_actions(actions, view)
     marks = Marks(obs, store.get, store.patch)
@@ -374,6 +379,8 @@ def create_app(
                 ear.on_inputs(changes["obs.inputs"])
             if pads_scene in changes.get("obs.scenes", ()):  # it only holds the players
                 changes = changes | {"obs.scenes": [s for s in changes["obs.scenes"] if s != pads_scene]}
+            if webcam:
+                webcam.on_obs(changes)
             changes = view.on_obs(changes)
             marks.on_obs(changes)
             transitions.on_obs(changes)
@@ -387,7 +394,7 @@ def create_app(
             if game:
                 game.on_obs(changes)
 
-        helpers = [asyncio.create_task(part.run()) for part in (game, sounds, fire, stock, view, pc, timer, ear) if part]
+        helpers = [asyncio.create_task(part.run()) for part in (game, sounds, fire, stock, webcam, view, pc, timer, ear) if part]
         store.subscribe(ear.on_message)
         await audio.start(on_audio)
         await obs.start(on_obs)

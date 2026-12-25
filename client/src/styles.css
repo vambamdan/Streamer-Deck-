@@ -8,9 +8,10 @@
   --text: #f3eee4;
   --muted: #bdb3a3;
   --gold: #d3a94c; /* brass: this scene, or this choice */
-  --alarm: #ff6a45; /* as a fill it only ever means LIVE or MUTED */
+  --alarm: #ff6a45; /* as a fill it only ever means LIVE, MUTED or CAMERA OFF */
   --red: #ff6a45; /* the same color as an outline: something went wrong */
   --oxblood: #6e1417;
+  --baize: #2b6b52; /* desk-top green: only the row that changes the page */
   --plate: Copperplate, "Copperplate Gothic Bold", "Avenir Next", "Segoe UI", sans-serif;
   --gap: 12px;
   --rail: 200px;
@@ -131,6 +132,20 @@ input:focus-visible {
   flex-grow: 212;
 }
 
+/* Four on this side. The two that cut you off are in the corners, where a hand finds them. */
+.rail.left > button:first-child {
+  flex-grow: 215;
+}
+
+.rail.left > button:nth-child(2),
+.rail.left > button:nth-child(3) {
+  flex-grow: 165;
+}
+
+.rail.left > button:last-child {
+  flex-grow: 235;
+}
+
 .rail .title,
 .rail .name {
   font-size: 30px;
@@ -194,9 +209,9 @@ input:focus-visible {
   min-width: 0;
   height: 72px;
   padding: 0;
-  border: 2px solid var(--edge);
+  border: 2px solid #4b9076;
   border-radius: 10px;
-  background: var(--panel);
+  background: var(--baize);
   font-size: 20px;
   font-weight: 700;
 }
@@ -207,11 +222,10 @@ input:focus-visible {
   font-size: 24px;
 }
 
-/* A brass underline, like the light under a lift button. */
 .tab.chosen {
   border-color: var(--gold);
-  color: var(--gold);
-  box-shadow: inset 0 -10px 0 var(--gold);
+  background: var(--gold);
+  color: var(--ink);
 }
 
 .tab:active {
@@ -340,6 +354,7 @@ input:focus-visible {
   transform-origin: left;
 }
 
+.show.muted::before,
 .show.stream.running::before {
   background: #c9431f;
 }
@@ -387,25 +402,29 @@ input:focus-visible {
   height: 88px;
 }
 
-/* A muted mic is the brightest thing there is, with a dark bar right through it. */
-.rail .show.mic.muted {
+/* A muted mic or cut camera is the brightest thing there is, with a dark bar right through it. */
+.rail .show.muted {
   background: linear-gradient(135deg, transparent 0 calc(50% - 14px), var(--ink) calc(50% - 14px) calc(50% + 14px), transparent calc(50% + 14px)) 0 0 / 100% 56% no-repeat padding-box,
     var(--alarm) padding-box;
   box-shadow: none;
   color: var(--ink);
 }
 
-.rail .show.mic.muted .note {
+.rail .show.webcam.muted {
+  background-size: 100% 48%;
+}
+
+.rail .show.muted .note {
   color: inherit;
   font-weight: 700;
 }
 
-.rail .show.mic.muted svg {
+.rail .show.muted svg {
   opacity: 0;
 }
 
-.rail .show.mic.muted.pending,
-.rail .show.mic.muted:active {
+.rail .show.muted.pending,
+.rail .show.muted:active {
   box-shadow: inset 0 0 0 6px var(--text);
 }
 
@@ -1857,10 +1876,10 @@ input.text {
     width: 26px;
     height: 26px;
   }
-  .rail .show.mic.muted svg {
+  .rail .show.muted svg {
     display: none;
   }
-  .rail .show.mic.muted {
+  .rail .show.muted {
     background: var(--alarm) padding-box;
   }
   .top .show,
@@ -1965,9 +1984,9 @@ input.text {
 
 @media (max-width: 500px) {
   .deck {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    grid-template-rows: auto minmax(0, 1fr) auto 62px calc(66px + env(safe-area-inset-bottom));
-    grid-template-areas: "top top top" "stage stage stage" "tabs tabs tabs" "mark replay fire" "mic died kill";
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-rows: auto minmax(0, 1fr) auto 72px calc(66px + env(safe-area-inset-bottom));
+    grid-template-areas: "top top top top" "stage stage stage stage" "tabs tabs tabs tabs" "webcam mark replay fire" "mic mic died kill";
   }
   .rail {
     display: contents;
@@ -1977,6 +1996,7 @@ input.text {
   .rail > button:last-child {
     border-width: calc(var(--gap) / 2);
   }
+  .rail .webcam { grid-area: webcam; }
   .rail .mark { grid-area: mark; }
   .rail .replay { grid-area: replay; }
   .rail .mic { grid-area: mic; }
@@ -1992,6 +2012,7 @@ input.text {
     padding-bottom: calc(var(--gap) / 2);
   }
   .rail .died .note,
+  .rail .kill .note,
   .rail .mic svg {
     display: none;
   }

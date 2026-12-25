@@ -31,6 +31,7 @@ class ObsServer:
         self.pages = []
         self.studio, self.preview, self.camera, self.gate = False, None, False, True
         self.monitor = "OBS_MONITORING_TYPE_NONE"
+        self.added, self.created = {}, []  # filters by (source, name)
         self.silent_inputs = ["Display Capture"]  # inputs without sound
         self.stream = {"outputActive": False, "outputReconnecting": False, "outputDuration": 0,
                        "outputSkippedFrames": 0, "outputTotalFrames": 0}
@@ -178,7 +179,22 @@ class ObsServer:
                 self.camera = True
                 await self.event("VirtualcamStateChanged", outputActive=True, outputState="OBS_WEBSOCKET_OUTPUT_STARTED")
             case "GetSourceFilterList":
-                return 100, {"filters": [{"filterName": "Gate", "filterEnabled": self.gate, "filterIndex": 0}]}
+                if data["sourceName"] == "Gone":
+                    return 600, None
+                filters = {"Gate": self.gate} | {name: on for (source, name), on in self.added.items() if source == data["sourceName"]}
+                return 100, {"filters": [{"filterName": n, "filterEnabled": on, "filterIndex": i} for i, (n, on) in enumerate(filters.items())]}
+            case "CreateSourceFilter":
+                if data["sourceName"] == "Gone":
+                    return 600, None
+                self.added[data["sourceName"], data["filterName"]] = True
+                self.created.append(data)
+                await self.event("SourceFilterCreated", sourceName=data["sourceName"], filterName=data["filterName"])
+            case "SetSourceFilterEnabled" if data["filterName"] != "Gate":
+                key = data["sourceName"], data["filterName"]
+                if key not in self.added:
+                    return 600, None
+                self.added[key] = data["filterEnabled"]
+                await self.event("SourceFilterEnableStateChanged", **data)
             case "SetSourceFilterEnabled":
                 self.gate = data["filterEnabled"]
                 await self.event("SourceFilterEnableStateChanged", sourceName=data["sourceName"], filterName="Gate", filterEnabled=self.gate)

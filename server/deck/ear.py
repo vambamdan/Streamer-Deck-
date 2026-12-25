@@ -184,6 +184,8 @@ class Ear:
                 case "channels.mic":
                     muted = value["muted"] if value and value["status"] == "ready" else None
                     self._changed("mic", muted, {True: "Muted", False: "Mic on"})
+                case "view.webcam":
+                    self._changed("webcam", value, {False: "Camera off", True: "Camera on"})
                 case "obs.stream" if value:
                     self._changed("stream", value["state"], {
                         "on": "Stream is back" if self._last.get("stream") == "reconnecting" else "You're live", "off": "Stream stopped by itself" if value["problem"] else "Off air",

@@ -130,8 +130,14 @@ class FakeObs:
         return [dict(f) for f in self.source_filters.get(source, [])]
 
     async def set_filter(self, source: str, name: str, on: bool) -> None:
-        self._require(source in self.source_filters)
-        next(f for f in self.source_filters[source] if f["name"] == name)["on"] = on
+        found = next((f for f in self.source_filters.get(source, []) if f["name"] == name), None)
+        self._require(found is not None)
+        found["on"] = on
+        self._changed_layout()
+
+    async def add_filter(self, source: str, name: str, kind: str, settings: dict) -> None:
+        self._require(all(f["name"] != name for f in self.source_filters.get(source, [])))
+        self.source_filters.setdefault(source, []).append({"name": name, "on": True})
         self._changed_layout()
 
     async def set_studio(self, on: bool) -> None:

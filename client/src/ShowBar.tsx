@@ -17,12 +17,13 @@ interface Props {
 
 const inObs = ({ state, online }: Props) => (online && state?.obs.status === "connected" ? state : undefined);
 
-/** The left hand: your voice, and what is kept of the show. */
+/** The left hand: your face and your voice in the corners, and what is kept of the show between them. */
 export function LeftRail(props: Props) {
   const { state, online, taps } = props;
   const usable = inObs(props);
   return (
-    <section className="rail left" aria-label="Mark, replay and mic">
+    <section className="rail left" aria-label="Camera, mark, replay and mic">
+      <Webcam on={usable?.view.webcam ?? null} taps={taps} />
       <Mark state={usable} taps={taps} />
       <Replay replay={usable?.obs.replay ?? null} taps={taps} />
       <Mic channel={state?.channels.mic} live={isLive(usable?.obs.stream)} online={online} taps={taps} />
@@ -69,6 +70,32 @@ function Mic({ channel, live, online, taps }: { channel?: Channel; live: boolean
     >
       <MicIcon struck={muted !== false} />
       <Label title={muted === null ? "MIC ?" : muted ? "MIC MUTED" : "MIC ON"} note={muted === null ? "Not available" : !muted ? "Tap to mute" : live ? "Viewers can't hear you" : "Tap to unmute"} />
+    </button>
+  );
+}
+
+/** For emergencies: off at the first touch, but back on air only after a hold, so a stray tap can't do that. */
+function Webcam({ on, taps }: { on: boolean | null; taps: Taps }) {
+  const set = (wanted: boolean) => taps.tap("webcam", "webcam.set", { on: wanted });
+  if (on === false) {
+    return (
+      <HoldButton key="back" className={`show webcam muted${taps.mark("webcam")}`} onHeld={() => set(true)}>
+        <CameraIcon />
+        <Label title="CAM OFF" note="Hold to bring back" />
+      </HoldButton>
+    );
+  }
+  return (
+    <button
+      key="cut"
+      className={`show webcam${taps.mark("webcam")}`}
+      aria-label={on ? "Camera is on. Cut it" : "Camera, state unknown"}
+      disabled={on === null}
+      onPointerDown={(event) => event.button === 0 && set(false)}
+      onClick={(event) => event.detail === 0 && set(false)} // keyboard only
+    >
+      <CameraIcon />
+      <Label title={on ? "CAM ON" : "CAM ?"} note={on ? "Tap to cut" : "Not available"} />
     </button>
   );
 }
@@ -267,6 +294,14 @@ function FlagIcon() {
   return (
     <svg className="extra" viewBox="0 0 24 24" width="56" height="56" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <path d="M5 21V4" /><path d="M5 4h13l-3 4.5 3 4.5H5z" fill="currentColor" />
+    </svg>
+  );
+}
+
+function CameraIcon() {
+  return (
+    <svg className="extra" viewBox="0 0 24 24" width="72" height="72" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="2" y="6" width="13" height="12" rx="2" fill="currentColor" /><path d="M17 11l5-3.5v9L17 13z" fill="currentColor" />
     </svg>
   );
 }

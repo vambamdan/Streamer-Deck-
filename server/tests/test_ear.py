@@ -20,7 +20,7 @@ def listening(test):
         async def go():
             store = StateStore({
                 "obs": {"status": "connected", "scene": None, "stream": None, "record": None, "replay": None},
-                "channels": {"mic": None}, "pc": {"marks": None, "timer": None},
+                "channels": {"mic": None}, "pc": {"marks": None, "timer": None}, "view": {"webcam": None},
                 "ear": dict.fromkeys(("on", "output", "outputs", "loudness", "problem"))})
             voice = FakeVoice()
             ear = Ear(tmp_path / "ear.json", voice, store.patch)
@@ -28,7 +28,7 @@ def listening(test):
             running = asyncio.create_task(ear.run())
             await asyncio.sleep(0.05)
             await ear.set_output("Headphones")
-            store.patch({"obs.scene": "Facecam", "channels.mic": MIC, "obs.stream": OUTPUT | {"state": "off"}, "obs.record": OUTPUT | {"state": "off"}})
+            store.patch({"obs.scene": "Facecam", "view.webcam": True, "channels.mic": MIC, "obs.stream": OUTPUT | {"state": "off"}, "obs.record": OUTPUT | {"state": "off"}})
             await asyncio.sleep(0.15)
             assert voice.said == ["With you, boss"]  # how things already were is not news
             voice.said.clear()
@@ -47,6 +47,8 @@ async def test_it_says_what_was_confirmed(ear, voice, store, folder):
         ({"obs.scene": "In the Cyber Bunker"}, "In the Cyber Bunker"),
         ({"channels.mic": MIC | {"muted": True}}, "Muted"),
         ({"channels.mic": MIC}, "Mic on"),
+        ({"view.webcam": False}, "Camera off"),
+        ({"view.webcam": True}, "Camera on"),
         ({"obs.stream": OUTPUT | {"state": "on"}}, "You're live"),
         ({"obs.stream": OUTPUT | {"state": "reconnecting"}}, "Stream trouble"),
         ({"obs.stream": OUTPUT | {"state": "on"}}, "Stream is back"),

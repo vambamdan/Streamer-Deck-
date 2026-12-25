@@ -65,6 +65,10 @@ class StockConfig(Section):
     source: Name | None = None
 
 
+class WebcamConfig(Section):
+    source: Name | None = None
+
+
 class FireConfig(Section):
     scene: Name | None = None
     camera: Name = "Video Capture Device"
@@ -98,6 +102,7 @@ class Config(Section):
     game: GameConfig = GameConfig()
     sounds: SoundsConfig = SoundsConfig()
     fire: FireConfig = FireConfig()
+    webcam: WebcamConfig = WebcamConfig()
     stock: StockConfig = StockConfig()
     shortcuts: Annotated[list[ShortcutConfig], Field(max_length=50)] = []
     channels: Annotated[list[ChannelConfig], Field(max_length=8)] = []

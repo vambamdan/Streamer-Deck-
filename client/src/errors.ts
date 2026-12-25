@@ -15,6 +15,7 @@ const MESSAGES: Record<string, string> = {
   sounds_unavailable: "OBS is missing the Soundboard sources in this scene collection.",
   fire_not_here: "This scene has no Fire effect in OBS.",
   camera_off: "The camera gives no picture, so there is nothing to zoom in on.",
+  no_webcam: "OBS has no source with the webcam's name. Check `webcam` in config.yaml on the PC.",
   stock_not_here: "OBS has no Share price source in this scene collection.",
   no_transition: "OBS has no transition besides Cut. Add one in OBS under Scene Transitions.",
   no_cut: "OBS has no Cut transition. Add it in OBS under Scene Transitions.",

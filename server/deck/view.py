@@ -15,6 +15,7 @@ from typing import Any
 
 from .actions import ActionError
 from .obs.base import ObsAdapter, Step
+from .webcam import FILTER as CAMERA_CUT
 
 log = logging.getLogger(__name__)
 
@@ -160,7 +161,8 @@ class View:
                 filters = []
                 for source in dict.fromkeys([*(item["source"] for item in items.values()), *self._also_filters]):
                     try:
-                        filters += [{"source": source, **found} for found in await self._obs.filters(source)]
+                        filters += [{"source": source, **found} for found in await self._obs.filters(source)
+                                    if found["name"] != CAMERA_CUT]  # it has its own button
                     except ActionError as error:
                         if error.code != "obs_refused":  # refused: that source does not exist
                             raise
@@ -213,7 +215,7 @@ class View:
             raise ActionError("studio_on")
 
     async def set_filter(self, source: str, name: str, on: bool) -> None:
-        if source in self._hidden:
+        if source in self._hidden or name == CAMERA_CUT:
             raise ActionError("source_not_here")
         await self._obs.set_filter(source, name, on)
 
