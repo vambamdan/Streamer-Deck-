@@ -35,7 +35,7 @@ export function Camera({ connection, state, online, taps }: {
           ))}
         </div>
         {studio ? (
-          <p className="empty">Studio mode is on. OBS then shows viewers a copy of the scene, so zooming and hiding would not reach them. Turn studio mode off on the Tools page to use these.</p>
+          <p className="empty">Studio mode is on. OBS then shows viewers a copy of the scene, so zooming and hiding would not reach them. Turn studio mode off under More, Tools, to use these.</p>
         ) : source && usable ? (
           // A new source or scene starts fresh, so a drag never carries over to it.
           <Joystick key={`${state.obs.scene}:${source}`} source={source} scene={state.obs.scene!} aim={zooms[source] ?? WHOLE} connection={connection} fail={taps.fail} />

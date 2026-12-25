@@ -11,6 +11,7 @@ from fastapi import WebSocket, WebSocketDisconnect
 
 from .actions import ActionError, ActionRegistry
 from .auth import DeviceBook
+from .ear import Ear
 from .state import StateStore
 
 log = logging.getLogger(__name__)
@@ -46,11 +47,12 @@ class TapClock:
 
 
 class DeviceConnection:
-    def __init__(self, socket: WebSocket, store: StateStore, actions: ActionRegistry, book: DeviceBook):
+    def __init__(self, socket: WebSocket, store: StateStore, actions: ActionRegistry, book: DeviceBook, ear: Ear):
         self._socket = socket
         self._store = store
         self._actions = actions
         self._book = book
+        self._ear = ear
         self._token: Any = None
         self._name: str | None = None
         self._clock = TapClock()
@@ -70,9 +72,11 @@ class DeviceConnection:
             self._clock.lateness_ms(hello["t"])
             self._name = self._book.name_of(self._token)
             log.info("%s connected.", self._name)
+            self._ear.device(+1)
             try:
                 await self._serve()
             finally:
+                self._ear.device(-1)
                 log.info("%s disconnected.", self._name)
         except (WebSocketDisconnect, TimeoutError):
             await self._close(1000)
@@ -151,6 +155,8 @@ class DeviceConnection:
         except Exception:
             log.exception("Action failed unexpectedly")
             result |= {"ok": False, "error": "internal"}
+        if not result["ok"] and message.get("action") != "volume.set":
+            self._ear.failed()
         # Slider moves would fill the log. The name comes from the device, so it is cut short and quoted.
         if not result["ok"] or message.get("action") != "volume.set":
             log.debug("%s: %.40r %s", self._name, message.get("action"), result.get("error", "ok"))

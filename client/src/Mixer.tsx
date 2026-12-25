@@ -9,7 +9,7 @@ const KEY_STEP = 0.02;
 /** On short screens the finger still gets this much travel for the whole range. */
 const MIN_TRAVEL_PX = 160;
 
-const TYPES: Record<Channel["kind"], string> = { obs: "OBS mix", app: "Windows app", master: "All PC sound" };
+const TYPES: Record<Channel["kind"], string> = { obs: "OBS mix", app: "Windows", master: "Whole PC" };
 
 export interface Taps {
   tap: (key: string, action: string, args: Record<string, unknown>) => void;
@@ -41,7 +41,7 @@ export function Mixer({ connection, state, online, taps }: {
   return (
     <>
       <div className={`mixer${online ? "" : " dim"}`}>
-        {Object.entries(state.channels).filter(([id]) => id !== "sounds").map(([id, channel]) => (
+        {Object.entries(state.channels).map(([id, channel]) => (
           <Strip
             // A new target starts a fresh strip, so a drag never carries over to it.
             key={`${id}:${channel.kind}:${channel.target}`}
@@ -51,7 +51,8 @@ export function Mixer({ connection, state, online, taps }: {
             online={online}
             obsConnected={state.obs.status === "connected"}
             taps={taps}
-            onPick={() => setPicking(id)}
+            // The soundboard always controls its own sounds.
+            onPick={id === "sounds" ? undefined : () => setPicking(id)}
           />
         ))}
       </div>

@@ -1,69 +1,55 @@
 // The soundboard: pads that play sounds the moment a finger lands, and a switch that kills them all.
 
 import { useRef, type CSSProperties, type PointerEvent, type ReactNode } from "react";
-import type { Connection } from "./connection.ts";
-import { Strip, type Taps } from "./Mixer.tsx";
+import type { Taps } from "./Mixer.tsx";
 import type { DeckState } from "./state.ts";
 
-/** This channel's strip is shown here instead of on the Volume page. */
-export const SOUNDS_CHANNEL = "sounds";
-
-function columnsFor(count: number): number {
-  if (window.innerWidth < 500) return 2;
-  const wide = window.innerWidth > window.innerHeight;
-  const most = wide ? (count > 20 ? 6 : 5) : 4;
-  return Math.min(most, Math.max(3, Math.ceil(Math.sqrt(count))));
-}
-
-export function Sounds({ connection, state, online, taps }: {
-  connection: Connection;
+type Sound = DeckState["sounds"]["list"][number];
+interface Props {
   state: DeckState;
   online: boolean;
   taps: Taps;
-}) {
-  const { list, playing, available } = state.sounds;
+}
+
+/** Every sound there is, in five fixed columns. */
+export function Sounds(props: Props) {
+  const { list } = props.state.sounds;
+  if (list.length === 0) return <p className="empty">No sounds yet. Put sound files in the "sounds" folder on the PC, and they appear here.</p>;
+  return <SoundPads {...props} places={list} columns={window.innerWidth < 500 ? 3 : window.innerWidth < window.innerHeight ? 4 : 5} />;
+}
+
+/** An empty place stays empty, so the other pads never move. */
+export function SoundPads({ state, online, taps, places, columns }: Props & { places: (Sound | null)[]; columns: number }) {
+  const { playing, available } = state.sounds;
   const usable = online && available;
-  const channel = state.channels[SOUNDS_CHANNEL];
   const grid = useRef<HTMLDivElement>(null);
   const scrolls = () => grid.current !== null && grid.current.scrollHeight > grid.current.clientHeight + 1;
-
   return (
-    <div className={`sounds${online ? "" : " dim"}`}>
-      {list.length === 0 ? (
-        <p className="empty">No sounds yet. Put sound files in the "sounds" folder on the PC, and they appear here.</p>
-      ) : (
-        <div className="tiles" ref={grid} style={{ "--columns": columnsFor(list.length) } as CSSProperties}>
-          {list.map(({ id, name }) => {
-            const on = usable && playing.includes(id);
-            return (
-              <Pad
-                key={id}
-                className={`tile${on ? " playing" : ""}${taps.mark(`sound:${id}`) === " failed" ? " failed" : ""}`}
-                disabled={!usable}
-                scrolls={scrolls}
-                onHit={() => taps.tap(`sound:${id}`, "sound.play", { id })}
-              >
-                <span className="name">{name}</span>
-              </Pad>
-            );
-          })}
-        </div>
-      )}
-      <div className="side">
+    <div className="tiles" ref={grid} style={{ "--columns": columns } as CSSProperties}>
+      {places.map((sound, place) => sound === null ? <span key={`empty ${place}`} /> : (
         <Pad
-          className={`kill${usable && playing.length > 0 ? " active" : ""}`}
+          key={sound.id}
+          className={`tile${usable && playing.includes(sound.id) ? " playing" : ""}${taps.mark(`sound:${sound.id}`) === " failed" ? " failed" : ""}`}
           disabled={!usable}
-          onHit={() => taps.tap("sound:stop", "sound.stop", {})}
+          scrolls={scrolls}
+          onHit={() => taps.tap(`sound:${sound.id}`, "sound.play", { id: sound.id })}
         >
-          <span className="name">■ KILL</span>
-          <span className="note">all sounds</span>
+          <span className="name">{sound.name}</span>
         </Pad>
-        {channel && (
-          <Strip id={SOUNDS_CHANNEL} channel={channel} connection={connection} online={online}
-            obsConnected={state.obs.status === "connected"} taps={taps} />
-        )}
-      </div>
+      ))}
     </div>
+  );
+}
+
+export function Kill({ state, online, taps }: Props) {
+  const usable = online && state.sounds.available;
+  const playing = usable && state.sounds.playing.length > 0;
+  return (
+    <Pad className={`kill${playing ? " active" : ""}`} disabled={!usable} onHit={() => taps.tap("sound:stop", "sound.stop", {})}>
+      <span className="square" aria-hidden="true" />
+      <span className="name">KILL SOUNDS</span>
+      <span className="note">{playing ? "Tap to silence" : usable ? "Nothing playing" : "Not available"}</span>
+    </Pad>
   );
 }
 
@@ -100,13 +86,13 @@ function Pad({ className, disabled, scrolls, onHit, children }: {
   );
 }
 
-export function SoundControls({ state, online, taps }: { state: DeckState; online: boolean; taps: Taps }) {
+export function SoundControls({ state, online, taps }: Props) {
   const { available, heard } = state.sounds;
   const usable = online && available;
   return (
     <div className={`transitions${usable ? "" : " dim"}`}>
-      <div className="choice" role="group" aria-label="Who hears the sounds">
-        <span>Who hears it</span>
+      <div className="choice" role="group" aria-label="Who hears the soundboard">
+        <span>Who hears the soundboard</span>
         {([[false, "Viewers only"], [true, "Viewers and me"]] as const).map(([on, label]) => (
           <button key={label} className={`chip${heard === on ? " chosen" : ""}${taps.mark(`heard:${on}`)}`} aria-pressed={heard === on} disabled={!usable}
             onClick={() => taps.tap(`heard:${on}`, "sound.heard", { on })}>

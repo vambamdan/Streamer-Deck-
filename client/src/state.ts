@@ -85,6 +85,18 @@ export interface DeckState {
     /** The moments marked in the running recording or stream, and the time of the last one. */
     marks: { count: number; ms: number } | null;
   };
+  /** The voice in the host's headphones. */
+  ear: {
+    on: boolean;
+    output: string | null;
+    outputs: string[];
+    /** From 0 to 100. */
+    loudness: number;
+    /** An error code while it has to stay silent. */
+    problem: string | null;
+  };
+  /** The places on the Show page. Null means nothing was chosen, so the first ones there are fill it. */
+  show: { scenes: (string | null)[] | null; sounds: (string | null)[] | null };
 }
 
 /** Which part of a source's picture is shown: x and y run from 0 (left, top) to 1. */

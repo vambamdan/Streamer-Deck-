@@ -1,5 +1,11 @@
 # Backlog
 
+## After the redesign for blind use (2026-12-26)
+
+- To check on the real iPad: polarised sunglasses, reflections in them, resting palms on MIC, edge swipes, 20 blind taps.
+- Small clear stick-on bumps on MIC, KILL SOUNDS and the middle scene, if the edge alone isn't enough.
+- Move Keys out of More if they are used during shows.
+
 ## Left from the Stream Deck + XL (2026-12-25)
 
 See `docs/STREAM_DECK_XL_FEATURES.md`, "Still open". Also: a live picture on the Camera page (check the cost for games first), and a countdown viewers can see.

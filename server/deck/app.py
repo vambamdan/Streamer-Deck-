@@ -17,6 +17,7 @@ from .audio.base import AudioAdapter
 from .auth import DeviceBook, Pairing, PairingError
 from .config import Config, DurationMs
 from .connection import DeviceConnection
+from .ear import LOUDNESS, Ear, FakeVoice, Voice
 from .fire import Fire
 from .game import GameSound
 from .keys import Keys, register_key_actions
@@ -25,6 +26,7 @@ from .mixer import Mixer, Save
 from .network import LocalOnly
 from .obs.base import INITIAL_OBS_STATE, ObsAdapter
 from .pc import MEDIA, Desktop, FakeDesktop, Pc
+from .show import SCENES, SOUNDS, ShowPage
 from .sounds import Soundboard
 from .state import StateStore
 from .stock import Stock
@@ -109,6 +111,24 @@ class MediaArgs(Args):
 
 class ShortcutArgs(Args):
     id: Annotated[str, Field(max_length=31)]
+
+
+class OutputArgs(Args):
+    output: Name
+
+
+class LoudnessArgs(Args):
+    loudness: Literal[LOUDNESS]
+
+
+class ShowScenesArgs(Args):
+    """One entry per place; null leaves a place empty. No list at all: the page fills itself."""
+
+    places: Annotated[list[Name | None], Field(max_length=SCENES)] | None
+
+
+class ShowSoundsArgs(Args):
+    places: Annotated[list[Annotated[str, Field(pattern=r"^[0-9a-f]{12}$")] | None], Field(max_length=SOUNDS)] | None
 
 
 class TimerArgs(Args):
@@ -269,6 +289,7 @@ def create_app(
     data_dir: Path = Path("data"),
     shots_dir: Path = Path("screenshots"),
     desktop: Desktop | None = None,
+    voice: Voice | None = None,
 ) -> FastAPI:
     store = StateStore({
         "deck": {"fake": fake, "build": hashlib.sha256((client_dir / "index.html").read_bytes()).hexdigest()[:12], "durations_ms": config.transitions.durations_ms},
@@ -280,6 +301,8 @@ def create_app(
         "view": {"items": [], "filters": [], "zooms": {}},
         "keys": {"pages": [], "running": [], "shortcuts": [], "problem": None},
         "pc": {"stats": None, "timer": None, "marks": None},
+        "ear": {"on": False, "output": None, "outputs": [], "loudness": LOUDNESS[-2], "problem": None},
+        "show": {"scenes": None, "sounds": None},
     })
     mixer = Mixer(config.channels, obs, audio, store.patch, save_channel)
     game = None
@@ -314,7 +337,8 @@ def create_app(
         register_stock_actions(actions, stock)
 
     # The deck's own machinery is not the user's to switch. Sound comes from the volume page.
-    own = {f"{config.sounds.source} pads", config.sounds.source, config.fire.scene, config.stock.source}
+    pads_scene = f"{config.sounds.source} pads"
+    own = {pads_scene, config.sounds.source, config.fire.scene, config.stock.source}
     mic = [channel.target for channel in config.channels if channel.id == "mic" and channel.kind == "obs" and channel.target]
     view = View(data_dir / "zoom.json", own, mic, obs, store.patch)
     register_studio_actions(actions, obs, store, shots_dir)
@@ -324,6 +348,15 @@ def create_app(
     pc = Pc(config.shortcuts, desktop or FakeDesktop(), obs, store.patch)
     timer = Timer(store.patch)
     register_pc_actions(actions, pc, timer)
+    ear = Ear(data_dir / "ear.json", voice or FakeVoice(), store.patch)
+    store.patch(ear.view())
+    actions.register("ear.set", SwitchArgs, lambda args: ear.set_on(args.on))
+    actions.register("ear.output", OutputArgs, lambda args: ear.set_output(args.output))
+    actions.register("ear.loudness", LoudnessArgs, lambda args: ear.set_loudness(args.loudness))
+    show = ShowPage(data_dir / "show.json", store.patch)
+    store.patch(show.view())
+    actions.register("show.scenes", ShowScenesArgs, lambda args: show.set("scenes", args.places))
+    actions.register("show.sounds", ShowSoundsArgs, lambda args: show.set("sounds", args.places))
     keys = Keys(data_dir / "keys.json", actions, store.patch, lambda: (store.get("obs.scene"), store.get("obs.preview")))
     keys.shortcuts = pc.list()
     store.patch(keys.view())
@@ -337,6 +370,10 @@ def create_app(
                 game.on_audio(snapshot)
 
         def on_obs(changes):
+            if "obs.inputs" in changes:
+                ear.on_inputs(changes["obs.inputs"])
+            if pads_scene in changes.get("obs.scenes", ()):  # it only holds the players
+                changes = changes | {"obs.scenes": [s for s in changes["obs.scenes"] if s != pads_scene]}
             changes = view.on_obs(changes)
             marks.on_obs(changes)
             transitions.on_obs(changes)
@@ -350,13 +387,15 @@ def create_app(
             if game:
                 game.on_obs(changes)
 
-        helpers = [asyncio.create_task(part.run()) for part in (game, sounds, fire, stock, view, pc, timer) if part]
+        helpers = [asyncio.create_task(part.run()) for part in (game, sounds, fire, stock, view, pc, timer, ear) if part]
+        store.subscribe(ear.on_message)
         await audio.start(on_audio)
         await obs.start(on_obs)
         yield
         for helper in helpers:
             helper.cancel()
         keys.close()
+        ear.close()
         await view.close()
         await obs.stop()
         await audio.stop()
@@ -386,7 +425,7 @@ def create_app(
 
     @app.websocket("/ws")
     async def ws(socket: WebSocket):
-        await DeviceConnection(socket, store, actions, book).run()
+        await DeviceConnection(socket, store, actions, book, ear).run()
 
     app.mount("/", StaticFiles(directory=client_dir, html=True))
     return app

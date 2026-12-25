@@ -144,7 +144,7 @@ def test_a_tap_that_timed_out_never_happens_later(monkeypatch):
 def test_a_device_that_falls_behind_gets_the_newest_state():
     async def scenario():
         store = StateStore({"channels": {"mic": 0, "muted": False}})
-        device = DeviceConnection(None, store, ActionRegistry(), None)
+        device = DeviceConnection(None, store, ActionRegistry(), None, None)
         store.subscribe(device._enqueue)
         for number in range(1, MAX_QUEUED + 1):
             store.patch({"channels.mic": number})

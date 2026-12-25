@@ -18,6 +18,7 @@ from .audio.fake import FakeAudio
 from .audio.windows import WindowsAudio
 from .auth import DeviceBook, Pairing
 from .config import Config, ConfigError, load_config, save_channel
+from .ear import FakeVoice, real_voice
 from .logs import SCREEN_ONLY, start_logging
 from .network import lan_ip
 from .obs.fake import FakeObs
@@ -100,7 +101,8 @@ def run(config: Config, listener: socket.socket, host: str, fake: bool) -> None:
     # Choices made in fake mode point at pretend apps, so they are not saved.
     save = (lambda id, kind, target: None) if fake else functools.partial(save_channel, config_path)
     app = create_app(config, obs, audio, ROOT / "client" / "dist", BOOK, pairing, save, fake, ROOT / "sounds", ROOT / "effects",
-                     ROOT / "data" / "fake" if fake else ROOT / "data", ROOT / "screenshots", FakeDesktop() if fake else real_desktop())
+                     ROOT / "data" / "fake" if fake else ROOT / "data", ROOT / "screenshots", FakeDesktop() if fake else real_desktop(),
+                     FakeVoice() if fake else real_voice())
     server = uvicorn.Server(uvicorn.Config(
         app, log_config=None, log_level="warning", access_log=False, ws="websockets-sansio",
         ws_max_size=64 * 1024, timeout_graceful_shutdown=2,

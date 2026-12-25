@@ -1,11 +1,23 @@
+/* The chairman's desk: near-black leather, engraved brass, oxblood.
+   Dark on purpose: a bright iPad would glow in the host's sunglasses. */
 :root {
   --ink: #0b0a09;
-  --panel: #171513;
-  --line: #35302a;
+  --panel: #1c1916;
+  --line: #38322b;
+  --edge: #7a6d5a;
   --text: #f3eee4;
-  --muted: #a89f90;
-  --gold: #d3a94c;
-  --red: #e5383b;
+  --muted: #bdb3a3;
+  --gold: #d3a94c; /* brass: this scene, or this choice */
+  --alarm: #ff6a45; /* as a fill it only ever means LIVE or MUTED */
+  --red: #ff6a45; /* the same color as an outline: something went wrong */
+  --oxblood: #6e1417;
+  --plate: Copperplate, "Copperplate Gothic Bold", "Avenir Next", "Segoe UI", sans-serif;
+  --gap: 12px;
+  --rail: 200px;
+  --t: calc(env(safe-area-inset-top) + var(--gap));
+  --b: calc(env(safe-area-inset-bottom) + var(--gap));
+  --l: calc(env(safe-area-inset-left) + var(--gap));
+  --r: calc(env(safe-area-inset-right) + var(--gap));
   color-scheme: dark;
 }
 
@@ -47,150 +59,593 @@ input:focus-visible {
   outline-offset: 2px;
 }
 
-/* --- deck layout --- */
+/* --- the frame: everything in it stays in the same place on every page --- */
 
 .deck {
   height: 100%;
+  display: grid;
+  grid-template-columns: calc(var(--rail) + var(--l) + var(--gap) / 2) minmax(0, 1fr) calc(var(--rail) + var(--r) + var(--gap) / 2);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas: "left top right" "left stage right" "left tabs right";
+}
+
+.rail {
+  min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  padding: calc(env(safe-area-inset-top) + 14px) calc(env(safe-area-inset-right) + 20px)
-    calc(env(safe-area-inset-bottom) + 18px) calc(env(safe-area-inset-left) + 20px);
 }
 
-.status {
-  display: flex;
-  align-items: center;
-  gap: 24px;
-  min-height: 44px;
+.rail.left {
+  grid-area: left;
 }
 
-.status h1 {
-  flex: 1;
+.rail.right {
+  grid-area: right;
+}
+
+/* The invisible borders touch the edge of the screen and each other, so a thumb that slides
+   along the iPad's edge always lands on a button. */
+.rail > button {
+  --rim: var(--line);
+  position: relative;
   min-width: 0;
-  font-size: 22px;
-  font-weight: 600;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.link {
+  min-height: 0;
+  flex: 260 1 0;
   display: flex;
+  flex-direction: column;
   align-items: center;
+  justify-content: center;
   gap: 8px;
+  padding: 10px 8px;
+  border: calc(var(--gap) / 2) solid transparent;
+  border-radius: calc(12px + var(--gap) / 2);
+  background: var(--panel) padding-box;
+  box-shadow: inset 0 0 0 3px var(--edge);
+  text-align: center;
+  overflow: hidden;
+}
+
+/* Square on the outside: a rounded corner would let a thumb slip through. */
+.rail.left > button {
+  border-left-width: var(--l);
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+.rail.right > button {
+  border-right-width: var(--r);
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.rail > button:first-child {
+  border-top-width: var(--t);
+}
+
+.rail > button:last-child {
+  flex-grow: 300;
+  border-bottom-width: var(--b);
+}
+
+.rail > button:nth-child(2) {
+  flex-grow: 212;
+}
+
+.rail .title,
+.rail .name {
+  font-size: 30px;
+  font-weight: 800;
+  line-height: 1.05;
+}
+
+.rail .note {
+  font-size: 17px;
+  line-height: 1.2;
   color: var(--muted);
-  white-space: nowrap;
 }
 
-/* Good is a filled dot, bad is a red square: shape as well as color. */
-.link::before {
+.rail > button:active,
+.rail > button.pending {
+  box-shadow: inset 0 0 0 6px var(--text);
+}
+
+.rail > button.failed {
+  box-shadow: none;
+}
+
+.rail > button.failed::after {
   content: "";
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: var(--gold);
+  position: absolute;
+  inset: 0;
+  border: 5px dashed var(--red);
+  border-radius: 12px;
 }
 
-.link.bad {
-  color: var(--text);
+.rail > button:disabled {
+  color: var(--muted);
+  background-color: var(--ink);
+  box-shadow: inset 0 0 0 2px var(--line);
 }
 
-.link.bad::before {
-  border-radius: 0;
-  background: var(--red);
+.top {
+  grid-area: top;
+  display: flex;
+  gap: var(--gap);
+  padding: var(--t) calc(var(--gap) / 2) var(--gap);
 }
 
 .stage {
+  grid-area: stage;
   position: relative;
-  flex: 1;
   min-height: 0;
+  padding: 0 calc(var(--gap) / 2);
+}
+
+.tabs {
+  grid-area: tabs;
+  position: relative;
+  display: flex;
+  gap: var(--gap);
+  padding: var(--gap) calc(var(--gap) / 2) var(--b);
+}
+
+.tab {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 72px;
+  padding: 0;
+  border: 2px solid var(--edge);
+  border-radius: 10px;
+  background: var(--panel);
+  font-size: 20px;
+  font-weight: 700;
+}
+
+/* Twice as wide: the way back must be findable without looking. */
+.tab:first-child {
+  flex-grow: 2.05;
+  font-size: 24px;
+}
+
+/* A brass underline, like the light under a lift button. */
+.tab.chosen {
+  border-color: var(--gold);
+  color: var(--gold);
+  box-shadow: inset 0 -10px 0 var(--gold);
+}
+
+.tab:active {
+  border-color: var(--text);
+}
+
+/* --- stream, recording and status, on top --- */
+
+.show {
+  position: relative;
+  min-width: 0;
+}
+
+.top .show {
+  flex: 220 1 0;
+  height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 0 8px;
+  border: 3px solid var(--edge);
+  border-radius: 10px;
+  background: var(--panel);
+  text-align: center;
+  overflow: hidden;
+}
+
+.top .show.stream {
+  flex-grow: 300;
+}
+
+.show svg {
+  position: relative; /* above the hold fill */
+  flex-shrink: 0;
+}
+
+.show .label {
+  position: relative; /* above the hold fill */
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.show .title {
+  font-variant-numeric: tabular-nums;
+}
+
+.top .label {
+  gap: 0;
+}
+
+.top .title {
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.top .note {
+  font-size: 17px;
+  line-height: 1.15;
+  color: var(--muted);
+}
+
+.show.stream.running {
+  border-color: var(--alarm);
+  background: var(--alarm);
+  color: var(--ink);
+}
+
+/* Not filled, so nobody takes it for the live stream. */
+.show.record.running {
+  border: 5px solid var(--text);
+}
+
+.show.record.running .dot {
+  fill: var(--alarm);
+}
+
+.top .show.running .note {
+  color: inherit;
+}
+
+.top .show.problem,
+.top .show.failed {
+  border-color: var(--red);
+  border-style: dashed;
+}
+
+.top .show.stream.running.failed {
+  border-color: var(--text);
+}
+
+.top .show.problem .note {
+  color: inherit;
+}
+
+.top .show:disabled {
+  border-color: var(--line);
+  color: var(--muted);
+}
+
+.top .show.busy:disabled,
+.top .show.pending,
+.top .show:not(.hold):active {
+  border-color: var(--text);
+  color: var(--text);
+}
+
+.show.hold,
+.bit {
+  touch-action: none;
+}
+
+/* Fills from the left while held; full means it counts. */
+.show.hold::before,
+.bit:not(.died)::before,
+.chip.hold::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #6e5a2e;
+  transform: scaleX(0);
+  transform-origin: left;
+}
+
+.show.stream.running::before {
+  background: #c9431f;
+}
+
+.bit:not(.died)::before,
+.chip.hold::before {
+  background: #b3262a;
+}
+
+.show.hold.holding::before,
+.bit.holding::before,
+.chip.holding::before {
+  transform: scaleX(1);
+  transition: transform 1s linear;
+}
+
+.status {
+  flex: 188 1 0;
+  min-width: 0;
+  height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.15;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.status.bad {
+  padding: 0 6px;
+  border: 4px dashed var(--red);
+  border-radius: 10px;
+  color: var(--text);
+  font-size: 20px;
+  font-weight: 800;
+}
+
+/* --- the left hand --- */
+
+.show.mic svg {
+  width: 88px;
+  height: 88px;
+}
+
+/* A muted mic is the brightest thing there is, with a dark bar right through it. */
+.rail .show.mic.muted {
+  background: linear-gradient(135deg, transparent 0 calc(50% - 14px), var(--ink) calc(50% - 14px) calc(50% + 14px), transparent calc(50% + 14px)) 0 0 / 100% 56% no-repeat padding-box,
+    var(--alarm) padding-box;
+  box-shadow: none;
+  color: var(--ink);
+}
+
+.rail .show.mic.muted .note {
+  color: inherit;
+  font-weight: 700;
+}
+
+.rail .show.mic.muted svg {
+  opacity: 0;
+}
+
+.rail .show.mic.muted.pending,
+.rail .show.mic.muted:active {
+  box-shadow: inset 0 0 0 6px var(--text);
+}
+
+/* Lies in the margin around everything. */
+.muteframe {
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+  border: 8px solid var(--alarm);
+  pointer-events: none;
+}
+
+/* --- the right hand --- */
+
+.bit > span {
+  position: relative; /* above the hold fill */
+}
+
+.rail .bit:not(.died) {
+  background-color: var(--oxblood);
+  box-shadow: inset 0 0 0 3px #b8484a;
+}
+
+.rail .bit:not(.died) .name {
+  font-family: var(--plate);
+  font-size: 46px;
+}
+
+.rail .bit:not(.died) .note {
+  color: var(--text);
+}
+
+.rail .bit:not(.died):disabled:not(.running) {
+  background-color: var(--ink);
+  box-shadow: inset 0 0 0 2px var(--line);
+}
+
+.rail .bit:disabled:not(.running) .note {
+  color: var(--muted);
+}
+
+/* Lands like a rubber stamp. */
+.rail .bit.running .name {
+  padding: 6px 8px;
+  border: 4px solid var(--text);
+  color: var(--text);
+  font-size: 21px;
+  transform: rotate(-6deg);
+  animation: stamp 0.16s ease-in;
+}
+
+@keyframes stamp {
+  from {
+    opacity: 0;
+    transform: scale(1.3) rotate(-6deg);
+  }
+}
+
+.bit .price {
+  font-size: 28px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.kill .square {
+  width: 72px;
+  height: 72px;
+  margin-bottom: 6px;
+  border: 6px solid currentColor;
+  border-radius: 8px;
+}
+
+.rail .kill.active {
+  box-shadow: inset 0 0 0 10px var(--text);
+}
+
+.kill.active .square {
+  background: currentColor;
+}
+
+/* --- the Show page --- */
+
+.showpage {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
 }
 
 .scenes {
-  height: 100%;
+  flex: 392 1 0;
+  min-height: 0;
   display: grid;
   grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+  grid-auto-rows: minmax(0, 1fr);
+  gap: var(--gap);
+}
+
+.scenes.many {
   grid-auto-rows: minmax(104px, 1fr);
-  gap: 14px;
   overflow-y: auto;
   touch-action: pan-y;
 }
 
-/* Scene buttons are boardroom nameplates; the one on screen is solid brass. */
+.showpage > .tiles {
+  flex: 232 1 0;
+  min-height: 0;
+}
+
+/* Each scene is a door with an engraved plate; the plate of the scene on screen turns to brass. */
 .scene {
   position: relative;
+  min-width: 0;
   display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 34px 16px;
-  border: 2px solid var(--line);
-  border-radius: 8px;
-  background: var(--panel);
+  flex-direction: column;
+  padding: 0;
+  border: 3px solid var(--edge);
+  border-radius: 12px;
+  background: linear-gradient(#25211c, var(--panel) 40%);
   overflow: hidden;
 }
 
-/* The engraved line of a nameplate. */
-.scene::before {
-  content: "";
-  position: absolute;
-  inset: 7px;
-  border: 1px solid currentColor;
-  border-radius: 4px;
-  opacity: 0.16;
+.scene .numeral {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--edge);
+  font: 700 120px/1 var(--plate);
 }
 
-.scene.live::before {
-  opacity: 0.5;
+.scene .note {
+  position: absolute;
+  top: 12px;
+  left: 6px;
+  right: 6px;
+  font-size: 19px;
+  font-weight: 700;
+}
+
+.scene .plate {
+  position: relative;
+  flex: 0 0 40%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 8px;
+  border-top: 2px solid var(--line);
 }
 
 .scene .name {
-  font-family: Copperplate, "Copperplate Gothic Bold", "Avenir Next", "Segoe UI", sans-serif;
-  font-size: 28px;
-  font-weight: 700;
-  line-height: 1.15;
-  padding-bottom: 0.12em; /* room for letters like y, which would be cut off */
-  overflow-wrap: anywhere;
+  position: relative;
+  max-width: 100%;
+  font: 700 30px/1.1 var(--plate);
+  padding-bottom: 0.1em; /* room for letters like y, which would be cut off */
+  overflow-wrap: break-word;
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
   overflow: hidden;
 }
 
-.scenes.few .name {
-  font-size: 42px;
+.scenes.rows .numeral {
+  padding-top: 26px;
+  font-size: 54px;
+}
+
+.scenes.rows .plate {
+  flex-basis: 46%;
+}
+
+.scenes.rows .name {
+  font-size: 25px;
+  -webkit-line-clamp: 2;
+}
+
+.scenes.many .numeral {
+  display: none;
+}
+
+.scenes.many .plate {
+  flex: 1;
+  padding-top: 26px;
+  border: 0;
+}
+
+.scenes.many .note {
+  top: 6px;
+  font-size: 16px;
 }
 
 .scenes.many .name {
-  font-size: 24px;
-}
-
-.scene .note {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 18px;
   font-size: 21px;
-  font-weight: 700;
 }
 
 .scene.live {
-  background: var(--gold);
-  border-color: var(--gold);
+  border: 6px solid var(--gold);
+}
+
+.scene.live .numeral,
+.scene.live .note {
+  color: var(--gold);
+}
+
+.scene.live .plate {
   color: var(--ink);
 }
 
-.scene:active,
-.scene.pending,
-.chip:active,
-.chip.pending {
-  border-color: var(--text);
-  background: #3a342b;
-  color: var(--text);
+/* It slides up when OBS confirms the scene. */
+.scene.live .plate::before {
+  content: "";
+  position: absolute;
+  inset: -2px -1px -1px;
+  background: var(--gold);
+  animation: plate 0.14s ease-out;
 }
 
-.scene.failed,
-.chip.failed {
+.scenes.many .scene.live .note {
+  z-index: 1;
+  color: var(--ink);
+}
+
+@keyframes plate {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+
+.scene.next {
+  border: 6px dashed var(--gold);
+}
+
+.scene:active,
+.scene.pending {
+  border-color: var(--text);
+}
+
+.scene.failed {
   border-color: var(--red);
   border-style: dashed;
 }
@@ -202,6 +657,7 @@ input:focus-visible {
 .trouble {
   position: absolute;
   inset: 0;
+  z-index: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -221,11 +677,30 @@ input:focus-visible {
   font-size: 19px;
 }
 
-.dock {
+/* Lies over the page buttons: pushing them away would put another one under the finger. */
+.tabs > .notice {
+  position: absolute;
+  z-index: 2;
+  inset: var(--gap) calc(var(--gap) / 2) var(--b);
   display: flex;
-  flex-wrap: wrap;
-  gap: 14px 40px;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-size: 20px;
+  line-height: 1.2;
+  pointer-events: none;
 }
+
+.notice {
+  color: var(--text);
+  background: #2a1510;
+  border: 4px dashed var(--red);
+  border-radius: 10px;
+  padding: 4px 14px;
+  font-weight: 700;
+}
+
+/* --- small buttons --- */
 
 .choice {
   display: flex;
@@ -240,18 +715,40 @@ input:focus-visible {
 }
 
 .chip {
-  min-width: 72px;
+  position: relative;
+  min-width: 64px;
   min-height: 52px;
-  padding: 0 16px;
-  border: 2px solid var(--line);
+  padding: 0 14px;
+  border: 2px solid var(--edge);
   border-radius: 8px;
   background: var(--panel);
+  overflow: hidden;
+}
+
+.chip:active,
+.chip.pending {
+  border-color: var(--text);
+  background: #3a342b;
+  color: var(--text);
+}
+
+.chip.failed {
+  border-color: var(--red);
+  border-style: dashed;
 }
 
 .chip.chosen {
   border-color: var(--gold);
   color: var(--gold);
   font-weight: 700;
+}
+
+.chip.hold {
+  touch-action: none;
+}
+
+.chip.hold > span {
+  position: relative; /* above the hold fill */
 }
 
 .chip.switch {
@@ -293,212 +790,100 @@ input:focus-visible {
 .transitions {
   display: flex;
   flex-wrap: wrap;
-  gap: 14px 40px;
+  gap: 10px 24px;
 }
 
-.chip.tab {
-  min-width: 96px;
-}
+/* --- More --- */
 
-/* Lies over the status bar: pushing the buttons down would put another one under the finger. */
-.deck > .notice {
-  position: absolute;
-  z-index: 2;
-  top: calc(env(safe-area-inset-top) + 10px);
-  left: calc(env(safe-area-inset-left) + 20px);
-  right: calc(env(safe-area-inset-right) + 20px);
-  text-align: center;
-  font-size: 19px;
-  pointer-events: none;
-}
-
-.notice {
-  color: var(--text);
-  background: #4a1416;
-  border: 2px solid var(--red);
-  border-radius: 8px;
-  padding: 8px 14px;
-  font-weight: 600;
-}
-
-/* --- show controls, on every page --- */
-
-.showbar {
-  flex-shrink: 0;
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 14px;
-}
-
-.show {
-  position: relative;
-  min-width: 0;
-  min-height: 80px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 14px;
-  padding: 8px 12px;
-  border: 3px solid var(--line);
-  border-radius: 8px;
-  background: var(--panel);
-  overflow: hidden;
-}
-
-.show svg {
-  position: relative; /* above the hold fill */
-  flex-shrink: 0;
-}
-
-.show .label {
-  position: relative; /* above the hold fill */
-  min-width: 0;
+.more,
+.volume {
+  height: 100%;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--gap);
 }
 
-.show .title {
-  font-size: 22px;
+.subs {
+  display: flex;
+  gap: 8px;
+}
+
+.chip.sub {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0 6px;
+}
+
+.part {
+  flex: 1;
+  min-height: 0;
+}
+
+.places {
+  display: grid;
+  gap: 10px;
+}
+
+.chip.place {
+  min-width: 0;
+  min-height: 64px;
+  padding: 4px 8px;
   font-weight: 700;
-  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
 }
 
-.show .note {
-  font-size: 17px;
+.chip.vacant {
+  border-style: dashed;
   color: var(--muted);
+  font-weight: 500;
 }
 
-.show.mic {
-  border-color: var(--text);
+.card .row.between {
+  align-items: center;
+  justify-content: space-between;
 }
 
-.show.running {
-  border-color: var(--gold);
-  background: var(--gold);
-  color: var(--ink);
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
-/* Recording has a gold outline and a steady dot; the live stream is red and its circle flashes. */
-.show.record.running {
-  background: var(--panel);
+.card .stack .chip {
+  text-align: left;
+}
+
+.card .warning {
+  padding: 8px 12px;
+  border: 3px dashed var(--red);
+  border-radius: 8px;
   color: var(--text);
 }
 
-.show.record.running .dot {
-  fill: var(--red);
-}
-
-.show.stream.running {
-  border-color: var(--red);
-  background: #3d0e10;
-  color: #fff;
-}
-
-/* Flashes only while OBS confirms the stream is running. It never goes fully dark. */
-.onair {
-  position: relative; /* above the hold fill */
-  flex-shrink: 0;
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
-  background: #ff3236;
-  animation: onair 1.2s ease-in-out infinite;
-}
-
-@keyframes onair {
-  50% {
-    opacity: 0.2;
-  }
-}
-
-.show.stream.running.failed {
-  border-color: var(--text);
-}
-
-/* Hazard stripes set a muted mic apart from the live stream, which is red too. */
-.show.mic.muted {
-  border-color: #fff;
-  background: repeating-linear-gradient(-45deg, var(--red) 0 16px, #b3262a 16px 32px);
-  color: #fff;
-}
-
-.show.problem {
-  border-color: var(--red);
-  border-style: dashed;
-}
-
-.show.running .note,
-.show.muted .note,
-.show.problem .note {
-  color: inherit;
-}
-
-.show.failed {
-  border-color: var(--red);
-  border-style: dashed;
-}
-
-.show.mic.muted.failed {
-  border-color: var(--text);
-}
-
-.show:disabled {
-  border-color: var(--line);
-  opacity: 0.45;
-}
-
-.show.busy:disabled {
-  border-color: var(--text);
-  opacity: 1;
-}
-
-.show.pending,
-.show:not(.hold):not(.mic):active {
-  border-color: var(--text);
-}
-
-.show.hold {
-  touch-action: none;
-}
-
-/* Fills from the left while held; full means it counts. */
-.show.hold::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: #6e5a2e;
-  transform: scaleX(0);
-  transform-origin: left;
-}
-
-.show.stream.running::before {
-  background: #8c2528;
-}
-
-.show.hold.holding::before {
-  transform: scaleX(1);
-  transition: transform 1s linear;
+.list.wide {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
 }
 
 /* --- mixer --- */
 
 .mixer {
-  height: 100%;
+  flex: 1;
+  min-height: 0;
   display: flex;
-  gap: 12px;
+  gap: 8px;
   overflow: auto;
   touch-action: pan-x;
 }
 
 .strip {
-  flex: 1 0 140px;
+  flex: 1 0 84px;
   min-width: 0;
   display: flex;
   flex-direction: column;
   align-items: stretch;
   gap: 8px;
-  padding: 10px;
+  padding: 10px 4px;
   border: 2px solid var(--line);
   border-radius: 8px;
   background: var(--panel);
@@ -516,23 +901,26 @@ input:focus-visible {
 }
 
 .strip h2 {
-  font-family: Copperplate, "Copperplate Gothic Bold", "Avenir Next", "Segoe UI", sans-serif;
-  font-size: 20px;
+  font-size: 15px;
   flex-shrink: 0;
 }
 
 .strip .type {
   color: var(--muted);
-  font-size: 16px;
+  font-size: 14px;
   flex-shrink: 0;
 }
 
+/* Nothing to control yet, so it takes little room. */
 .strip.unset {
+  flex: 0 0 48px;
   border-style: dashed;
   background: none;
 }
 
 .strip.unset h2 {
+  align-self: center;
+  writing-mode: vertical-rl;
   color: var(--muted);
 }
 
@@ -550,15 +938,16 @@ input:focus-visible {
 }
 
 .strip.unset .target > span {
-  white-space: normal;
+  display: none;
 }
 
 .strip .target {
   flex-shrink: 0;
   min-width: 0;
   min-height: 44px;
-  padding: 0 8px;
+  padding: 0 2px;
   border: 2px solid var(--line);
+  font-size: 15px;
   border-radius: 8px;
   background: var(--ink);
 }
@@ -598,7 +987,7 @@ input:focus-visible {
 /* Each mark lines up with the grip line of the handle at that level. */
 .marks {
   position: relative;
-  flex: 0 0 34px;
+  flex: 0 0 30px;
   color: var(--muted);
   font-size: 14px;
   font-variant-numeric: tabular-nums;
@@ -608,7 +997,7 @@ input:focus-visible {
   position: absolute;
   right: 0;
   bottom: calc(2px + var(--at) * (100% - 4px - var(--handle)) + var(--handle) / 2);
-  padding-right: 12px;
+  padding-right: 10px;
   transform: translateY(50%);
 }
 
@@ -620,12 +1009,6 @@ input:focus-visible {
   width: 7px;
   height: 2px;
   background: currentColor;
-}
-
-/* As wide as the marks, so the track stays in the middle. */
-.fader:not(.dim)::after {
-  content: "";
-  flex: 0 0 34px;
 }
 
 .fill,
@@ -675,17 +1058,17 @@ input:focus-visible {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  border: 3px solid var(--line);
+  border: 3px solid var(--edge);
   border-radius: 8px;
   background: var(--ink);
-  font-size: 20px;
+  font-size: 17px;
   font-weight: 700;
 }
 
 .mute.muted {
-  border-color: var(--red);
-  background: var(--red);
-  color: #fff;
+  border-color: var(--alarm);
+  background: var(--alarm);
+  color: var(--ink);
 }
 
 .mute:disabled {
@@ -701,7 +1084,7 @@ input:focus-visible {
 }
 
 .mute.muted.pending {
-  background: #8c2528;
+  background: #c9431f;
 }
 
 .fader.failed,
@@ -715,101 +1098,51 @@ input:focus-visible {
   border-color: var(--text);
 }
 
-/* --- soundboard --- */
+/* --- sounds --- */
 
-.sounds {
-  height: 100%;
-  display: flex;
-  gap: 14px;
-}
-
-.side {
-  flex: 0 0 150px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.sounds .strip {
-  flex: 1;
-  min-height: 0;
-  width: auto;
-}
-
-.kill {
-  flex: 0 0 24%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  border: 3px solid var(--red);
-  border-radius: 8px;
-  background: #4a1416;
-}
-
-.kill .name {
-  font-size: 26px;
-  font-weight: 800;
-}
-
-.kill .note {
-  font-size: 16px;
-}
-
-.kill.active {
-  background: var(--red);
-}
-
-.kill:disabled {
-  opacity: 0.45;
-}
-
-.sounds .empty {
-  flex: 1;
-  align-self: center;
+.stage > .empty {
   padding: 24px;
-  color: var(--muted);
   font-size: 21px;
   text-align: center;
 }
 
 .tiles {
-  flex: 1;
-  min-width: 0;
+  height: 100%;
   display: grid;
   grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
   grid-auto-rows: minmax(84px, 1fr);
-  gap: 12px;
+  gap: var(--gap);
   overflow-y: auto;
   touch-action: pan-y;
 }
 
 .tile {
   position: relative;
+  min-width: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 10px;
-  border: 2px solid var(--line);
-  border-radius: 8px;
+  padding: 8px;
+  border: 3px solid var(--edge);
+  border-radius: 12px;
   background: var(--panel);
 }
 
 .tile .name {
+  max-width: 100%;
   font-size: 22px;
   font-weight: 700;
-  line-height: 1.2;
-  overflow-wrap: anywhere;
+  line-height: 1.15;
+  overflow-wrap: break-word;
   display: -webkit-box;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 3;
   overflow: hidden;
 }
 
 .tile.playing {
-  border-color: var(--gold);
-  background: var(--gold);
-  color: var(--ink);
+  border-color: var(--text);
+  box-shadow: inset 0 0 0 7px var(--text);
 }
 
 .tile:active {
@@ -819,125 +1152,6 @@ input:focus-visible {
 .tile.failed {
   border-color: var(--red);
   border-style: dashed;
-}
-
-/* --- bits --- */
-
-.bits {
-  height: 100%;
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
-  gap: 14px;
-}
-
-.bit {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 14px;
-  padding: 16px;
-  border: 3px solid #7d1518;
-  border-radius: 8px;
-  background: var(--panel);
-  overflow: hidden;
-  touch-action: none;
-}
-
-.bit > span {
-  position: relative; /* above the hold fill */
-}
-
-.bit .name {
-  font-size: 46px;
-  font-weight: 800;
-}
-
-.bit .note {
-  font-size: 19px;
-  color: var(--muted);
-}
-
-/* The share price: one big button, with its small tools below. */
-.stock {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.bit.died {
-  flex: 1;
-  min-height: 0;
-  border-color: var(--gold);
-}
-
-.bit.died:active,
-.bit.died.pending {
-  background: #3a342b;
-}
-
-.bit .price {
-  font-size: 34px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
-.stock .tools {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-
-.stock .tools > * {
-  flex: 1 1 auto;
-}
-
-.chip.hold {
-  position: relative;
-  overflow: hidden;
-  touch-action: none;
-}
-
-.chip.hold > span {
-  position: relative;
-}
-
-.chip.hold::before,
-.bit::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: #7d1518;
-  transform: scaleX(0);
-  transform-origin: left;
-}
-
-.chip.holding::before,
-.bit.holding::before {
-  transform: scaleX(1);
-  transition: transform 1s linear;
-}
-
-.bit.running {
-  border-color: var(--red);
-  background: #7d1518;
-}
-
-.bit.running .note,
-.bit.holding .note {
-  color: inherit;
-}
-
-.bit.failed {
-  border-style: dashed;
-  border-color: var(--red);
-}
-
-.bit:disabled:not(.running) {
-  opacity: 0.45;
 }
 
 .picker {
@@ -1028,16 +1242,10 @@ input:focus-visible {
   max-width: 100%;
 }
 
-.scene.next {
-  border-color: var(--gold);
-  border-style: dashed;
-  color: var(--gold);
-}
-
 .camera {
   height: 100%;
   display: flex;
-  gap: 18px;
+  gap: 12px;
 }
 
 .zoomer {
@@ -1052,14 +1260,16 @@ input:focus-visible {
   flex: 1;
   min-height: 0;
   display: flex;
+  flex-wrap: wrap;
   align-items: stretch;
-  gap: 22px;
+  gap: 12px;
 }
 
 .stick {
   position: relative;
-  flex: 1;
+  flex: 1 1 60%;
   min-width: 0;
+  min-height: 330px;
   border: 2px solid var(--line);
   border-radius: 8px;
   background: radial-gradient(circle, #221f1b, var(--panel) 70%);
@@ -1107,9 +1317,10 @@ input:focus-visible {
 }
 
 .aim {
-  flex: 0 0 176px;
-  display: flex;
-  flex-direction: column;
+  flex: 1 0 100%;
+  display: grid;
+  grid-template-columns: 104px 72px minmax(0, 1fr);
+  align-items: center;
   gap: 12px;
 }
 
@@ -1133,18 +1344,22 @@ input:focus-visible {
 }
 
 .aim p {
-  color: var(--muted);
-  font-size: 16px;
+  display: none;
 }
 
 .presets {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+.presets .chip {
+  min-width: 0;
+  padding: 0;
 }
 
 .switches {
-  flex: 0 0 300px;
+  flex: 0 0 216px;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -1372,7 +1587,7 @@ input.text {
 .tools-page {
   height: 100%;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
   align-content: start;
   gap: 14px;
   overflow-y: auto;
@@ -1400,6 +1615,7 @@ input.text {
 }
 
 .chip.media {
+  min-width: 0;
   flex: 1;
   font-size: 26px;
 }
@@ -1411,7 +1627,7 @@ input.text {
 }
 
 .card .clock.done {
-  color: #ff6b6d;
+  color: var(--red);
 }
 
 .card dl > div {
@@ -1426,11 +1642,16 @@ input.text {
 }
 
 .card dd {
+  white-space: nowrap;
   font-weight: 700;
 }
 
 .card .bad dd {
-  color: #ff6b6d;
+  color: var(--red);
+}
+
+.tools-page.single {
+  grid-template-columns: minmax(0, 1fr);
 }
 
 /* --- pairing --- */
@@ -1491,220 +1712,88 @@ input.text {
   opacity: 0.6;
 }
 
-/* An iPad held upright: seven strips fit, and long button texts get the icon's room. */
-@media (max-width: 1000px) {
-  .show svg.extra,
-  .fader:not(.dim)::after {
-    display: none;
-  }
-  .show {
-    padding: 8px 4px;
-  }
-  .show .title {
-    font-size: 19px;
-  }
-  .showbar {
-    grid-template-columns: 1.25fr repeat(4, minmax(0, 1fr));
-    gap: 10px;
-  }
-  .mixer {
-    gap: 8px;
-  }
-  .strip {
-    flex-basis: 98px;
-    padding: 10px 4px;
-  }
-  .strip h2 {
-    font-size: 16px;
-  }
-  .side {
-    flex-basis: 112px;
-  }
-  .strip .type,
-  .strip .value {
-    font-size: 14px;
-  }
-  .strip .target {
-    padding: 0 2px;
-    font-size: 15px;
-  }
-  .strip .target.plain {
-    visibility: hidden; /* the line above already says it is all PC sound */
-  }
-}
-
-@media (max-width: 1000px) {
-  .switches {
-    flex-basis: 210px;
-  }
-  .steer {
-    flex-wrap: wrap;
-    align-content: flex-start;
-    gap: 14px;
-  }
-  .stick {
-    flex-basis: 60%;
-    min-height: 46vh;
-  }
+/* An iPad on its side has room for zoom buttons a thumb can find. */
+@media (min-width: 1001px) and (min-height: 700px) {
   .aim {
-    flex-basis: 100%;
-    display: grid;
-    grid-template-columns: 150px 90px 1fr;
-    align-items: center;
+    height: 140px;
+    grid-template-rows: auto 1fr;
+    grid-template-columns: 120px minmax(0, 1fr);
+    gap: 8px 12px;
   }
-  .aim p {
-    display: none;
+  .aim strong {
+    grid-row: 2;
+    text-align: center;
   }
   .presets {
-    grid-template-columns: repeat(4, 1fr);
+    grid-area: 1 / 2 / 3 / 3;
+    height: 100%;
   }
-  .list.groups {
-    flex-basis: 150px;
-  }
-  .chip.tab {
-    min-width: 84px;
-    padding: 0 10px;
+  .presets .chip {
+    font-size: 24px;
+    font-weight: 700;
   }
 }
 
-@media (max-width: 700px), (max-height: 480px) {
-  .deck {
-    gap: 10px;
-    padding-left: calc(env(safe-area-inset-left) + 10px);
-    padding-right: calc(env(safe-area-inset-right) + 10px);
+/* An iPad held upright: the same places, with narrower columns at the edges. */
+@media (max-width: 1000px) {
+  :root {
+    --rail: 150px;
+    --gap: 10px;
   }
-  .status {
-    gap: 12px;
+  .rail .title,
+  .rail .name {
+    font-size: 25px;
   }
-  .status h1 {
-    font-size: 17px;
-  }
-  .link {
-    font-size: 14px;
-  }
-  .showbar {
-    gap: 8px;
-  }
-  .show {
-    min-height: 60px;
-    gap: 8px;
-    padding: 4px 6px;
-  }
-  .show svg {
-    width: 26px;
-    height: 26px;
-  }
-  .onair {
-    width: 18px;
-    height: 18px;
-  }
-  .show svg.extra {
-    display: none;
-  }
-  .marks,
-  .fader:not(.dim)::after {
-    display: none;
-  }
-  .show .title {
+  .rail .note {
     font-size: 16px;
   }
-  .show .note {
-    font-size: 13px;
+  .rail .bit:not(.died) .name {
+    font-size: 38px;
   }
-  .scenes {
-    grid-auto-rows: minmax(92px, 1fr);
-    gap: 8px;
-  }
-  .scene {
-    padding: 28px 8px;
-  }
-  .scene .name,
-  .scenes.few .name {
-    font-size: 21px;
-  }
-  .trouble h2 {
-    font-size: 24px;
-  }
-  .chip {
-    min-width: 56px;
-    min-height: 44px;
-    padding: 0 12px;
-  }
-  .chip.tab {
-    min-width: 80px;
-    min-height: 52px;
-  }
-  .chip.pick {
-    min-height: 52px;
-  }
-  .mixer {
-    gap: 6px;
-  }
-  .strip {
-    flex-basis: 112px;
-    gap: 4px;
-    padding: 6px;
-  }
-  .strip h2 {
+  .rail .bit.running .name {
     font-size: 17px;
   }
-  .strip .type {
-    font-size: 12px;
+  .top {
+    flex-wrap: wrap;
   }
-  .fader {
-    --handle: 24px;
+  .top .show.stream {
+    flex: 1 0 100%;
   }
-  .tiles {
-    grid-auto-rows: minmax(72px, 1fr);
-    gap: 8px;
+  .tab,
+  .tab:first-child {
+    font-size: 17px;
   }
-  .tile {
-    padding: 6px;
+  .tab:first-child {
+    flex-grow: 1.4;
+  }
+  .scenes.pillars {
+    --columns: 1 !important;
+  }
+  .scenes.rows {
+    --columns: 2 !important;
+  }
+  .scenes.pillars .plate {
+    flex-basis: 56%;
+  }
+  .scenes.pillars .numeral {
+    overflow: hidden;
+    font-size: 40px;
+  }
+  .scenes.pillars .note {
+    display: none;
+  }
+  .showpage > .tiles {
+    flex-basis: 40%;
+    --columns: 2 !important;
   }
   .tile .name {
-    font-size: 16px;
+    font-size: 19px;
   }
-  .side {
-    flex-basis: 92px;
-    gap: 8px;
+  .subs {
+    flex-wrap: wrap;
   }
-  .kill .name {
-    font-size: 17px;
-  }
-  .kill .note {
-    font-size: 12px;
-  }
-  .picker .panel {
-    gap: 8px;
-    padding: 10px;
-  }
-  .picker h2 {
-    font-size: 18px;
-  }
-}
-
-@media (max-width: 500px) {
-  .side .mute {
-    min-height: 40px;
-  }
-  .side .mute svg {
-    display: none;
-  }
-  .side .type,
-  .side .value {
-    display: none;
-  }
-  /* The page buttons share one line. */
-  .dock > .pages {
-    width: 100%;
-    display: grid;
-    grid-template-columns: repeat(7, minmax(0, 1fr));
-    gap: 4px;
-  }
-  .pages .chip {
-    min-width: 0;
-    padding-inline: 0;
-    font-size: 12px;
+  .chip.sub {
+    flex-basis: 30%;
   }
   .camera {
     flex-direction: column;
@@ -1716,84 +1805,142 @@ input.text {
     overflow: visible;
   }
   .stick {
-    min-height: 220px;
+    min-height: 34vh;
   }
-  .aim {
-    grid-template-columns: 90px 60px 1fr;
-  }
-  .aim strong {
-    font-size: 24px;
-  }
-  .presets {
-    grid-template-columns: 1fr 1fr;
-  }
-  .bit .name {
-    font-size: 26px;
-  }
-  .bit .note {
-    font-size: 14px;
-  }
-  .bit .price {
-    font-size: 22px;
-  }
-  .bits {
-    gap: 8px;
-  }
-  .status {
-    flex-wrap: wrap;
-    gap: 2px 12px;
-  }
-  .status h1 {
-    flex-basis: 100%;
-  }
-  .showbar {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-  }
-  .show {
-    grid-column: span 2;
-  }
-  .show.record,
-  .show.stream {
-    grid-column: span 3;
-  }
-  .show.mic svg {
-    display: none;
+  .list.groups {
+    flex-basis: 150px;
   }
 }
 
-/* A phone on its side: give the faders all the height there is. */
-@media (max-height: 480px) {
-  /* No room for both: killing the sounds matters more than their volume. */
-  .side .strip {
-    display: none;
+/* Upright there is height to spare, so the volume strips stand in two rows. */
+@media (min-width: 701px) and (max-width: 1000px) and (min-height: 481px) {
+  .mixer {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-auto-rows: minmax(0, 1fr);
   }
-  .kill {
-    flex: 1;
+}
+
+/* A phone. Upright, the edge buttons become two rows for the thumbs, with the mic and sounds off in the corners. */
+@media (max-width: 700px), (max-height: 480px) {
+  :root {
+    --rail: 96px;
+    --gap: 6px;
   }
-  .bit {
+  .rail > button {
     gap: 2px;
-    padding: 6px;
+    padding: 4px 2px;
   }
-  .bit .name {
-    font-size: 28px;
+  .rail .title,
+  .rail .name {
+    font-size: 16px;
   }
-  .bit .price {
+  .rail .bit:not(.died) .name {
     font-size: 22px;
   }
-  .deck {
-    gap: 6px;
-    padding-top: calc(env(safe-area-inset-top) + 6px);
-    padding-bottom: calc(env(safe-area-inset-bottom) + 6px);
+  .rail .bit.running .name {
+    padding: 2px;
+    border-width: 2px;
+    font-size: 11px;
   }
-  .status {
-    min-height: 26px;
+  .rail .note {
+    font-size: 12px;
   }
-  .strip .type,
-  .fader:not(.dim) + .value {
+  .bit .price {
+    font-size: 15px;
+  }
+  .rail svg.extra,
+  .kill .square {
     display: none;
   }
+  .show.mic svg {
+    width: 26px;
+    height: 26px;
+  }
+  .rail .show.mic.muted svg {
+    display: none;
+  }
+  .rail .show.mic.muted {
+    background: var(--alarm) padding-box;
+  }
+  .top .show,
+  .status {
+    height: 44px;
+  }
+  .top svg.extra {
+    display: none;
+  }
+  .top .title {
+    font-size: 16px;
+  }
+  .top .note {
+    font-size: 12px;
+  }
+  .status,
+  .status.bad {
+    font-size: 13px;
+  }
+  .tab {
+    height: 44px;
+  }
+  .tab,
+  .tab:first-child {
+    font-size: 14px;
+  }
+  .scene .numeral {
+    display: none;
+  }
+  .scene .plate,
+  .scenes.rows .plate,
+  .scenes.pillars .plate {
+    flex: 1;
+    padding: 18px 4px 4px;
+    border: 0;
+  }
+  .scene .name,
+  .scenes.rows .name,
+  .scenes.many .name {
+    font-size: 16px;
+  }
+  .scene .note {
+    z-index: 1;
+    top: 3px;
+    font-size: 12px;
+  }
+  .scene.live .note {
+    color: var(--ink);
+  }
+  .tile .name {
+    font-size: 14px;
+  }
+  .tiles {
+    grid-auto-rows: minmax(52px, 1fr);
+  }
+  .tile {
+    padding: 2px;
+  }
+  .trouble {
+    padding: 8px;
+  }
+  .trouble h2 {
+    font-size: 22px;
+  }
+  .trouble p {
+    font-size: 15px;
+  }
+  .tabs > .notice {
+    font-size: 13px;
+  }
+  .chip {
+    min-width: 48px;
+    min-height: 44px;
+    padding: 0 10px;
+  }
   .fader {
-    flex-basis: 40px;
+    --handle: 24px;
+  }
+  .marks {
+    display: none;
   }
   .mute {
     min-height: 44px;
@@ -1801,22 +1948,88 @@ input.text {
   .mute svg {
     display: none;
   }
-  .show {
-    min-height: 48px;
+  .muteframe {
+    border-width: 5px;
   }
   .stick {
-    min-height: 0;
-  }
-  .stick .knob {
-    width: 64px;
-    height: 64px;
-    margin: -32px;
+    min-height: 180px;
   }
   .arrow {
     display: none;
   }
-  .chip.tab {
-    min-width: 60px;
-    min-height: 40px;
+  .picker .panel {
+    gap: 8px;
+    padding: 10px;
+  }
+}
+
+@media (max-width: 500px) {
+  .deck {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-rows: auto minmax(0, 1fr) auto 62px calc(66px + env(safe-area-inset-bottom));
+    grid-template-areas: "top top top" "stage stage stage" "tabs tabs tabs" "mark replay fire" "mic died kill";
+  }
+  .rail {
+    display: contents;
+  }
+  .rail > button,
+  .rail > button:first-child,
+  .rail > button:last-child {
+    border-width: calc(var(--gap) / 2);
+  }
+  .rail .mark { grid-area: mark; }
+  .rail .replay { grid-area: replay; }
+  .rail .mic { grid-area: mic; }
+  .rail .bit { grid-area: fire; }
+  .rail .bit.died { grid-area: died; }
+  .rail .kill { grid-area: kill; }
+  .rail .mic,
+  .rail .died,
+  .rail .kill {
+    border-bottom-width: var(--b);
+  }
+  .tabs {
+    padding-bottom: calc(var(--gap) / 2);
+  }
+  .rail .died .note,
+  .rail .mic svg {
+    display: none;
+  }
+  .aim {
+    grid-template-columns: 90px 60px 1fr;
+  }
+}
+
+/* A phone on its side: give the page all the height there is. */
+@media (max-height: 480px) {
+  .rail .note {
+    display: none;
+  }
+  .strip .type,
+  .strip .value,
+  .volume > .transitions {
+    display: none;
+  }
+  .fader {
+    flex-basis: 40px;
+  }
+  .showpage > .tiles {
+    --columns: 4 !important;
+  }
+  .tiles {
+    grid-auto-rows: minmax(40px, 1fr);
+  }
+  .top {
+    flex-wrap: nowrap;
+  }
+  .top .stream.problem .title {
+    font-size: 13px;
+  }
+  .top .show.stream {
+    flex: 300 1 0;
+  }
+  .scenes.pillars,
+  .scenes.rows {
+    --columns: 3 !important;
   }
 }

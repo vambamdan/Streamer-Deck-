@@ -1,22 +1,54 @@
-// The controls that stay on every page: mic, replay, recording and stream.
+// The controls that never move, whatever page is open: a column at each edge of the screen, and the stream on top.
 
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { clockText, Hold } from "./hold.ts";
 import type { Channel, DeckState, Output } from "./state.ts";
 import type { Taps } from "./Mixer.tsx";
+import { Died, Fire } from "./Bits.tsx";
+import { Kill } from "./Sounds.tsx";
 
 const SAVED_SHOWN_MS = 3000;
 
-export function ShowBar({ state, online, taps }: { state?: DeckState; online: boolean; taps: Taps }) {
-  const usable = online && state?.obs.status === "connected";
+interface Props {
+  state?: DeckState;
+  online: boolean;
+  taps: Taps;
+}
+
+const inObs = ({ state, online }: Props) => (online && state?.obs.status === "connected" ? state : undefined);
+
+/** The left hand: your voice, and what is kept of the show. */
+export function LeftRail(props: Props) {
+  const { state, online, taps } = props;
+  const usable = inObs(props);
   return (
-    <section className="showbar" aria-label="Show controls">
-      <Mic channel={state?.channels.mic} live={usable && isLive(state?.obs.stream)} online={online} taps={taps} />
-      <Mark state={usable ? state : undefined} taps={taps} />
-      <Replay replay={(usable && state?.obs.replay) || null} taps={taps} />
-      <OutputButton kind="record" output={(usable && state?.obs.record) || null} taps={taps} />
-      <OutputButton kind="stream" output={(usable && state?.obs.stream) || null} taps={taps} />
+    <section className="rail left" aria-label="Mark, replay and mic">
+      <Mark state={usable} taps={taps} />
+      <Replay replay={usable?.obs.replay ?? null} taps={taps} />
+      <Mic channel={state?.channels.mic} live={isLive(usable?.obs.stream)} online={online} taps={taps} />
     </section>
+  );
+}
+
+/** The right hand: the bits. */
+export function RightRail({ state, online, taps }: Props) {
+  return (
+    <section className="rail right" aria-label="Fire, deaths and sounds off">
+      {state && <Fire state={state} online={online} taps={taps} />}
+      {state && <Died state={state} online={online} taps={taps} />}
+      {state && <Kill state={state} online={online} taps={taps} />}
+    </section>
+  );
+}
+
+/** Used once per show, so away from where hands rest. */
+export function Outputs(props: Props) {
+  const usable = inObs(props);
+  return (
+    <>
+      <OutputButton kind="stream" output={usable?.obs.stream ?? null} taps={props.taps} />
+      <OutputButton kind="record" output={usable?.obs.record ?? null} taps={props.taps} />
+    </>
   );
 }
 
@@ -36,7 +68,7 @@ function Mic({ channel, live, online, taps }: { channel?: Channel; live: boolean
       onClick={(event) => event.detail === 0 && toggle()} // keyboard only
     >
       <MicIcon struck={muted !== false} />
-      <Label title={muted === null ? "Mic" : muted ? "MIC MUTED" : "Mic on"} note={muted === null ? "Not available" : !muted ? "Tap to mute" : live ? "Viewers can't hear you" : "Tap to unmute"} />
+      <Label title={muted === null ? "MIC ?" : muted ? "MIC MUTED" : "MIC ON"} note={muted === null ? "Not available" : !muted ? "Tap to mute" : live ? "Viewers can't hear you" : "Tap to unmute"} />
     </button>
   );
 }
@@ -48,7 +80,7 @@ function Mark({ state, taps }: { state?: DeckState; taps: Taps }) {
   return (
     <button className={`show mark${taps.mark("chapter")}`} disabled={!running} onClick={() => taps.tap("chapter", "record.chapter", {})}>
       <FlagIcon />
-      <Label title="Mark" note={marks ? `✓ ${marks.count} at ${clockText(marks.ms)}` : running ? "Funny moment" : "Record first"} />
+      <Label title="MARK" note={marks ? `Noted. ${marks.count} at ${clockText(marks.ms)}` : running ? "For the record" : "Record first"} />
     </button>
   );
 }
@@ -69,24 +101,24 @@ function Replay({ replay, taps }: { replay: DeckState["obs"]["replay"]; taps: Ta
 
   if (replay?.state === "on") {
     return (
-      <button className={`show${taps.mark("replay")}`} onClick={() => taps.tap("replay", "replay.save", {})}>
+      <button className={`show replay${taps.mark("replay")}`} onClick={() => taps.tap("replay", "replay.save", {})}>
         <ReplayIcon />
-        <Label title="Save replay" note={saved ? "✓ Saved" : "Ready"} />
+        <Label title="REPLAY" note={saved ? "✓ Saved" : "Tap to save"} />
       </button>
     );
   }
   const off = replay?.state === "off";
   return (
-    <button className={`show${taps.mark("replay")}`} disabled={!off} onClick={() => taps.tap("replay", "replay.start", {})}>
+    <button className={`show replay${taps.mark("replay")}`} disabled={!off} onClick={() => taps.tap("replay", "replay.start", {})}>
       <ReplayIcon />
-      <Label title={off ? "Start replay" : "Replay"} note={off ? "Replay is off" : replay ? "Turned off in OBS" : "Not available"} />
+      <Label title="REPLAY" note={off ? "Off. Tap to start" : replay ? "Turned off in OBS" : "Not available"} />
     </button>
   );
 }
 
 const WORDS = {
-  stream: { off: "Go live", on: "LIVE", problem: { not_started: "Didn't start. Check OBS", ended: "Stream stopped by itself" } },
-  record: { off: "Record", on: "Recording", problem: { not_started: "Didn't start. Check OBS", ended: "Stopped, not from here" } },
+  stream: { off: "GO LIVE", on: "LIVE", problem: { not_started: "Didn't start. Check OBS", ended: "Stream ended by itself" } },
+  record: { off: "RECORD", on: "REC", problem: { not_started: "Didn't start. Check OBS", ended: "Stopped, not from here" } },
 };
 
 function OutputButton({ kind, output, taps }: { kind: "stream" | "record"; output: Output | null; taps: Taps }) {
@@ -96,7 +128,7 @@ function OutputButton({ kind, output, taps }: { kind: "stream" | "record"; outpu
   const set = (on: boolean) => taps.tap(kind, `${kind}.set`, { on });
 
   if (output === null) {
-    return <button className={className} disabled><OutputIcon kind={kind} /><Label title={kind === "stream" ? "Stream" : "Record"} note="Not available" /></button>;
+    return <button className={className} disabled><OutputIcon kind={kind} /><Label title={kind === "stream" ? "STREAM ?" : "REC ?"} note="Not available" /></button>;
   }
   if (output.state === "starting" || output.state === "stopping") {
     return <button className={`${className} busy`} disabled><OutputIcon kind={kind} /><Label title={output.state === "starting" ? "Starting…" : "Stopping…"} note={kind === "stream" ? "Stream" : "Recording"} /></button>;
@@ -113,7 +145,7 @@ function OutputButton({ kind, output, taps }: { kind: "stream" | "record"; outpu
     ) : (
       <HoldButton key="start" className={style} onHeld={() => set(true)}>
         <OutputIcon kind={kind} />
-        <Label title={words.off} note={problem || "Hold to start"} />
+        <Label title={words.off} note={problem || "Hold to open the market"} />
       </HoldButton>
     );
   }
@@ -121,8 +153,8 @@ function OutputButton({ kind, output, taps }: { kind: "stream" | "record"; outpu
   return (
     // The key makes this a new button, so a press that began as "start" can never become "stop".
     <HoldButton key="stop" className={`${className} ${output.state === "on" ? "running" : "problem"}`} onHeld={() => set(false)}>
-      {kind === "stream" && output.state === "on" ? <span className="onair" aria-hidden="true" /> : <OutputIcon kind={kind} />}
-      <Label title={<><span className="state">{title}</span> <span className="time">{clockText(ms)}</span></>} note={kind === "stream" ? "Hold to end" : "Hold to stop"} />
+      <OutputIcon kind={kind} />
+      <Label title={<><span className="state">{title}</span> <span className="time">{clockText(ms)}</span></>} note={kind === "stream" ? "Hold to close the market" : "Hold to stop"} />
     </HoldButton>
   );
 }
@@ -233,7 +265,7 @@ function OutputIcon({ kind }: { kind: "stream" | "record" }) {
 
 function FlagIcon() {
   return (
-    <svg className="extra" viewBox="0 0 24 24" width="28" height="28" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <svg className="extra" viewBox="0 0 24 24" width="56" height="56" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <path d="M5 21V4" /><path d="M5 4h13l-3 4.5 3 4.5H5z" fill="currentColor" />
     </svg>
   );
@@ -241,7 +273,7 @@ function FlagIcon() {
 
 function ReplayIcon() {
   return (
-    <svg className="extra" viewBox="0 0 24 24" width="28" height="28" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <svg className="extra" viewBox="0 0 24 24" width="56" height="56" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <path d="M4 4v5h5M4.6 9A8.5 8.5 0 1 1 3.5 13" />
       <path d="M10 9.5v6l5-3z" fill="currentColor" />
     </svg>
@@ -250,7 +282,7 @@ function ReplayIcon() {
 
 function MicIcon({ struck }: { struck: boolean }) {
   return (
-    <svg viewBox="0 0 24 24" width="34" height="34" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <svg viewBox="0 0 24 24" width="88" height="88" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <rect x="9" y="2" width="6" height="12" rx="3" fill="currentColor" />
       <path d="M5 11a7 7 0 0 0 14 0M12 18v4M8 22h8" />
       {struck && <path d="M3 3l18 18" strokeWidth="3" />}

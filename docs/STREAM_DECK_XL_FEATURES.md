@@ -26,7 +26,7 @@ Marks: ✅ we have it, 🟡 partly or in another way, ❌ not yet, ➖ makes no 
 | Random action | ✅ "One at random" |
 | Key Logic: tap, double tap and hold do different things | ✅ |
 | Dial Stacks and Action Wheel: one dial for several things | ➖ There is room for a control each |
-| Pinned actions that stay on every page | ✅ Mic, replay, record and stream |
+| Pinned actions that stay on every page | ✅ Mic, mark, replay, fire, deaths, sounds off, record and stream |
 | Hotkeys and Hotkey Switch | ✅ Shortcuts in `config.yaml`; "Take turns" switches between two |
 | Open a program, file or website | ✅ Shortcuts in `config.yaml` |
 | Type a text | ✅ Shortcuts in `config.yaml` |
@@ -51,7 +51,7 @@ Marks: ✅ we have it, 🟡 partly or in another way, ❌ not yet, ➖ makes no 
 | Audio mixer | ✅ |
 | Source visibility | ✅ Camera page |
 | Filters | ✅ Camera page |
-| Studio mode, and preview to program | ✅ Tools page, then TAKE on the Scenes page |
+| Studio mode, and preview to program | ✅ Tools page, then TAKE on the Show page |
 | Transition | ✅ |
 | Screenshot | ✅ Saved in `screenshots` on the PC |
 | Virtual camera | ✅ |
@@ -60,7 +60,7 @@ Marks: ✅ we have it, 🟡 partly or in another way, ❌ not yet, ➖ makes no 
 
 ## What ours has and theirs does not offer by itself
 
-The zoom joystick, the Fire button, the falling share price, a hold before going live, and a mic button that is always there.
+The zoom joystick, the Fire button, the falling share price, a hold before going live, a mic button that is always there, a layout to use without looking, and a voice in your headphones that says what OBS confirmed.
 
 ## Still open
 
